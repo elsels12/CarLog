@@ -1,4 +1,4 @@
-/* CarLog beta 0.9.62 — 税額・燃費・点検期限の計算（ブラウザ / Node 共用）
+/* CarLog beta 0.9.63 — 税額・燃費・点検期限の計算（ブラウザ / Node 共用）
  * 税額はすべて「目安」。グリーン化特例・減免・月割・離島/沖縄の自賠責は含まない。
  */
 (function (root, factory) {
@@ -535,6 +535,53 @@
     var map = {};
     fuelIntervals(records, vehicleId).forEach(function (iv) { map[iv.toId] = iv; });
     return map;
+  }
+
+  // 満タンにしなくても出せる「概算」: 直前の給油記録（走行距離あり）からの距離 ÷ 今回の給油量。
+  // 満タン法で出せた記録（fuelEconomyByRecordId にある記録）は含めない。
+  function fuelEstimateByRecordId(records, vehicleId) {
+    var exact = fuelEconomyByRecordId(records, vehicleId);
+    var all = (records || []).filter(function (r) {
+      return r && !r.deleted && r.category === "燃費" && matchVehicle_(r, vehicleId) &&
+        r.odometer != null && r.odometer !== "" && isFinite(Number(r.odometer));
+    }).slice().sort(fuelRecordSort_);
+    var map = {};
+    for (var i = 1; i < all.length; i++) {
+      var prev = all[i - 1], cur = all[i];
+      if (exact[cur.id]) continue;
+      var liters = Number(cur.liters);
+      var km = Number(cur.odometer) - Number(prev.odometer);
+      if (!(liters > 0) || !(km > 0)) continue;
+      map[cur.id] = { fromId: prev.id, toId: cur.id, km: km, liters: liters, kmPerL: km / liters, estimate: true };
+    }
+    return map;
+  }
+
+  // 期間（from〜to。YYYY-MM-DD、省略可）の概算燃費。満タンかどうかは問わない。
+  // 期間より前の最後の記録を起点にして、期間内の給油量を合計する（起点の記録がなければ期間内の最初の記録が起点で、その給油量は含めない）。
+  // 起点と終点のタンク残量の差だけ誤差が出る。期間が長いほど（走行距離が増えるほど）誤差は小さくなる。
+  function estimatePeriodFuelEconomy(records, vehicleId, from, to) {
+    var all = (records || []).filter(function (r) {
+      return r && !r.deleted && r.category === "燃費" && matchVehicle_(r, vehicleId) &&
+        r.odometer != null && r.odometer !== "" && isFinite(Number(r.odometer));
+    }).slice().sort(fuelRecordSort_);
+    from = from || "";
+    to = to || "9999-12-31";
+    var before = null, inP = [];
+    all.forEach(function (r) {
+      var d = String(r.date || "");
+      if (d < from) before = r;
+      else if (d <= to) inP.push(r);
+    });
+    if (!inP.length) return null;
+    var base = before || inP[0];
+    var use = before ? inP : inP.slice(1);
+    var last = inP[inP.length - 1];
+    var km = Number(last.odometer) - Number(base.odometer);
+    var liters = 0;
+    use.forEach(function (r) { liters += Number(r.liters) > 0 ? Number(r.liters) : 0; });
+    if (!(km > 0) || !(liters > 0)) return null;
+    return { kmPerL: km / liters, km: km, liters: liters, fromDate: base.date, toDate: last.date, estimate: true };
   }
 
   // 航続距離ランキング（満タン区間の走行距離の大きい順）。同距離は終点日の新しい順。
@@ -1180,6 +1227,8 @@
     fuelIntervals: fuelIntervals,
     averageFuelEconomy: averageFuelEconomy,
     fuelEconomyByRecordId: fuelEconomyByRecordId,
+    fuelEstimateByRecordId: fuelEstimateByRecordId,
+    estimatePeriodFuelEconomy: estimatePeriodFuelEconomy,
     monthlyFuelEconomy: monthlyFuelEconomy,
     fuelLegs: fuelLegs,
     rangeRanking: rangeRanking,

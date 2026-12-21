@@ -30,7 +30,7 @@
 })();
 </script>
 
-<title>CarLog beta 0.9.62</title>
+<title>CarLog beta 0.9.63</title>
 <style>
 :root{
   --asphalt:#0c0e11;
@@ -2695,12 +2695,32 @@ html[data-theme="industrial"] .ap-tbl thead th{background:#141815;}
 .sc-color-panel .scp-head button.scp-more{border-color:var(--amber);color:var(--amber);font-weight:800;}
 html[data-theme="mecha"] .sc-color-panel .scp-head button.scp-more{border-color:#E5B53A;color:#E5B53A;}
 html[data-theme="mecha"] .ap-mchip.on{background:#2f5aa8;border-color:#2f5aa8;color:#fff;}
+
+/* 0.9.63 文字を大きく・ホームの「履歴を見る」を大きなボタンに */
+html .hist-item .d{width:50px;font-size:12px;}
+html .hist-item .t{font-size:15px;}
+html .hist-item .m{font-size:13px;white-space:normal;line-height:1.35;}
+html .hist-item .a{font-size:17px;}
+html .hist-item .kml{font-size:14px;}
+html .hist-item .kml.est{opacity:.72;font-weight:600;}
+html[data-theme] #page-input label.f{font-size:14px;margin:10px 0 5px;}
+html[data-theme] #page-input input[type=number]{min-height:58px;font-size:24px;font-weight:700;}
+html[data-theme] #page-input .check{font-size:14px;}
+#recentCard h2{align-items:center;gap:12px;}
+#recentCard h2 .hint{flex:1;min-width:0;display:block;}
+html[data-theme] #recentCard h2 .hint button.more-link,html #recentCard h2 .hint button.more-link{
+  display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:10px 14px;
+  font-size:17px;font-weight:800;letter-spacing:.06em;line-height:1.2;border-radius:12px;
+  border:2px solid color-mix(in srgb,var(--amber) 60%,transparent);
+  background:color-mix(in srgb,var(--amber) 16%,transparent);color:var(--amber);
+  -webkit-tap-highlight-color:transparent;
+}
 </style>
 </head>
 <body data-tab="home">
 <header class="topbar">
   <div class="brand">
-    <div class="eyebrow"><span id="verTag">beta 0.9.62</span></div>
+    <div class="eyebrow"><span id="verTag">beta 0.9.63</span></div>
     <h1><span class="brand-logo">CarLog</span> <span class="beta-badge">BETA</span></h1>
     <div class="tagline">愛車の維持費・メンテ記録</div>
   </div>
@@ -4524,12 +4544,26 @@ function fuelDetailHtml(recs, vname){
   const months = C.monthlyFuelEconomy(recs, vname);
   const by = {};
   months.forEach(function(x){ by[x.month]=x; });
-  const lastMonths = recentMonthKeys(new Date(), 3).map(function(k){ return by[k] || { month:k, kmPerL:null }; });
+  const lastMonths = recentMonthKeys(new Date(), 3).map(function(k){
+    if(by[k]) return by[k];
+    const e = C.estimatePeriodFuelEconomy(recs, vname, k+'-01', k+'-31');
+    return e ? { month:k, kmPerL:e.kmPerL, estimate:true } : { month:k, kmPerL:null };
+  });
   const maxKmL = lastMonths.reduce(function(m,x){ return Math.max(m, x.kmPerL||0); }, 0) || 1;
   const monthBars = lastMonths.map(function(x){
     const w = x.kmPerL ? Math.max(2, Math.round(100 * x.kmPerL / maxKmL)) : 0;
-    return '<div class="bar-row"><span class="n">'+escapeHtml(monthShort(x.month))+'</span><span class="track"><i style="width:'+w+'%"></i></span><span class="amt">'+escapeHtml(fmtKmL(x.kmPerL))+'</span></div>';
+    return '<div class="bar-row"><span class="n">'+escapeHtml(monthShort(x.month))+'</span><span class="track"><i style="width:'+w+'%"></i></span><span class="amt">'+(x.estimate && x.kmPerL!=null ? '約' : '')+escapeHtml(fmtKmL(x.kmPerL))+'</span></div>';
   }).join('');
+  const nowD = new Date();
+  const estYear = C.estimatePeriodFuelEconomy(recs, vname, nowD.getFullYear()+'-01-01', C.ymd(nowD));
+  const estAll = C.estimatePeriodFuelEconomy(recs, vname);
+  const estLine = function(label, e){
+    return '<div class="stat-line fill-eco"><span class="k">'+escapeHtml(label+'　'+Math.round(e.km)+' km / '+Number(e.liters.toFixed(2))+' '+volUnit())+'</span><span class="v">約'+escapeHtml(fmtKmL(e.kmPerL))+'</span></div>';
+  };
+  const estHtml = (estYear || estAll)
+    ? '<div class="help" style="margin:6px 0 2px">概算（満タンでなくてもOK。期間の走行距離÷給油量。期間が長いほど正確）</div>'+
+      (estYear ? estLine('今年', estYear) : '')+(estAll ? estLine('通算', estAll) : '')
+    : '';
   const fills = fuel.intervals.slice().reverse().slice(0, 3);
   const fillHtml = fills.length ? fills.map(function(iv){
     return '<div class="stat-line fill-eco"><span class="k">'+escapeHtml(fmtDate(iv.toDate))+'　'+escapeHtml(Math.round(iv.km)+' km / '+iv.liters+' '+volUnit())+'</span><span class="v">'+escapeHtml(fmtKmL(iv.kmPerL))+'</span></div>';
@@ -4545,8 +4579,8 @@ function fuelDetailHtml(recs, vname){
       '<span class="dt">'+escapeHtml(C.formatIntervalEndDate(iv.toDate, new Date()))+'</span>'+
       lit+kml+'</div>';
   }).join('') : '<div class="empty" style="padding:6px 0">比較できる給油がまだありません</div>';
-  return '<div class="card tint tint-fuel" id="fuelDetail"><h2>燃費 <span class="hint">'+escapeHtml(fuel.kmPerL!=null?('通算 '+fmtKmL(fuel.kmPerL)):'満タン法')+'</span></h2>'+
-    '<div class="help" style="margin:0 0 4px">月平均（当月と前2か月。その月に終わった区間の距離÷リットル）</div>'+monthBars+
+  return '<div class="card tint tint-fuel" id="fuelDetail"><h2>燃費 <span class="hint">'+escapeHtml(fuel.kmPerL!=null?('通算 '+fmtKmL(fuel.kmPerL)):(estAll?('通算 約'+fmtKmL(estAll.kmPerL)):'満タン法'))+'</span></h2>'+
+    '<div class="help" style="margin:0 0 4px">月平均（当月と前2か月。満タン区間があればその距離÷リットル、なければ「約」付きの概算）</div>'+monthBars+estHtml+
     (fillHtml?'<div class="help" style="margin:6px 0 2px">給油ごとの燃費（直近3回の満タン区間）</div>'+fillHtml:'')+
     '<div id="rangeRank"><div class="help" style="margin:6px 0 2px">航続距離ランキング TOP3（1給油ごとの走行距離。通算）</div>'+rankHtml+'</div>'+
     '</div>';
@@ -5500,6 +5534,13 @@ function fmtKmL(n){
   if(n==null || n==='' || !isFinite(Number(n))) return '—';
   return Number(n).toFixed(1)+' '+ecoUnit();
 }
+// 履歴の燃費表示: 満タン法で出せたら通常表示、出せないときは距離÷給油量の概算を「約」付きで薄く表示
+function kmlHtml(r, eco, est){
+  if(r.category!=='燃費') return '';
+  if(eco) return '<span class="kml">'+escapeHtml(fmtKmL(eco.kmPerL))+'</span>';
+  if(est) return '<span class="kml est" title="満タン法ではない概算です">約'+escapeHtml(fmtKmL(est.kmPerL))+'</span>';
+  return '';
+}
 function sortedRecords(veh){
   return recordsOf(veh).slice().sort(function(a,b){
     if(a.date!==b.date) return String(b.date).localeCompare(String(a.date));
@@ -5580,6 +5621,7 @@ function renderHome(){
   const recs = recordsOf(veh);
   const vname = vehicleName(veh);
   const ecoMap = C.fuelEconomyByRecordId(recs, vname);
+  const estMap = C.fuelEstimateByRecordId(recs, vname);
   const tax = taxBundle(veh);
   const alerts = alertsFor(veh);
   const hotRank = { overdue:0, action:1, reserved:2, caution:3, soon:4, info:5, ok:6 };
@@ -5593,7 +5635,7 @@ function renderHome(){
   const recent = sortedRecords(veh).slice(0, 6);
   const recentHtml = recent.length ? recent.map(function(r){
     const eco = ecoMap[r.id];
-    const kml = (r.category==='燃費' && eco) ? '<span class="kml">'+escapeHtml(fmtKmL(eco.kmPerL))+'</span>' : '';
+    const kml = kmlHtml(r, eco, estMap[r.id]);
     return '<div class="hist-item" data-id="'+escapeHtml(r.id)+'">'+
       '<div class="d">'+escapeHtml(fmtDate(r.date))+'</div>'+
       '<div class="b"><div class="t">'+escapeHtml(recordCategoryName(r))+kml+'</div>'+
@@ -6004,6 +6046,24 @@ function renderInput(){
   const dd = document.getElementById('btnDel');
   if(dd) dd.onclick = function(){ deleteRecord(rec.id); };
   bindInputEnterOrder();
+  bindOdoReset(rec);
+}
+// 0.9.63 給油の新規入力: 走行距離の欄をタップしたら自動入力の値を消して、すぐ打ち直せるようにする
+// （何も入れずに欄を離れたら元の値に戻す）。記録の編集中は消さない。
+function bindOdoReset(rec){
+  const fo = document.getElementById('fOdo');
+  if(!fo || rec) return;
+  const def = fo.value;
+  if(def==='') return;
+  let cleared = false;
+  fo.addEventListener('focus', function(){
+    const cat = (document.getElementById('fCat') && document.getElementById('fCat').value) || '';
+    if(cat==='燃費' && fo.value===def){ fo.value=''; cleared = true; }
+  });
+  fo.addEventListener('blur', function(){
+    if(cleared && fo.value===''){ fo.value = def; }
+    cleared = false;
+  });
 }
 
 const CHIP_SHORT_LABELS = {
@@ -6260,7 +6320,7 @@ function fillFuelExtra(cat, rec){
     '</div>'+
     '<label class="check"><input type="checkbox" id="fFull"'+(rec&&rec.isFullTank?' checked':'')+'>'+(isEvVeh()?'満充電（満充電法で電費を計算）':'満タン（満タン法で燃費を計算）')+'</label>'+
     (isEvVeh()?'':gradeChipsHtml((rec && rec.fuelGrade) || lastFuelGradeFor(currentVehicle())))+
-    '<div class="help">合計・'+(isEvVeh()?'充電量':'給油量')+'・単価は、入力した2つから残りを自動で出します（自動の欄は薄く表示。自分で直すとその値が優先されます）。'+(isEvVeh()?'区間の電費は前回の満充電からの距離÷その間の充電量（途中の充電も含む）です。':'区間燃費は前回の満タンからの距離÷その間の給油量（途中の給油も含む）です。')+'油種は任意で、同じボタンをもう一度押すと外せます。</div>';
+    '<div class="help">合計・'+(isEvVeh()?'充電量':'給油量')+'・単価は、入力した2つから残りを自動で出します（自動の欄は薄く表示。自分で直すとその値が優先されます）。'+(isEvVeh()?'区間の電費は前回の満充電からの距離÷その間の充電量（途中の充電も含む）です。満充電にしなくても、前回の記録からの距離÷今回の充電量で「約」付きの概算を出します（誤差は大きめ）。':'区間燃費は前回の満タンからの距離÷その間の給油量（途中の給油も含む）です。満タンにしなくても、前回の記録からの距離÷今回の給油量で「約」付きの概算を出します（満タン法より誤差は大きめ。ためるほど正確に近づきます）。')+'油種は任意で、同じボタンをもう一度押すと外せます。</div>';
   bindFuelCalc();
   bindGradeChips();
 }
@@ -6395,8 +6455,9 @@ function summaryKpiHtml(veh, allRecs){
   const monthSum = sumAmount(recs, mo.from, mo.to);
   const yearSum = sumAmount(recs, yr.from, yr.to);
   const fuel = allRecs ? { kmPerL:null } : C.averageFuelEconomy(recs, vehicleName(veh));
-  const fuelTxt = fuel.kmPerL != null ? fuel.kmPerL.toFixed(1)+' '+ecoUnit(veh) : '—';
-  const fuelSub = allRecs ? '車ごとに表示' : (fuel.kmPerL != null ? '通算・満タン法' : '満タン2回以上で算出');
+  const fuelEst = (!allRecs && fuel.kmPerL == null) ? C.estimatePeriodFuelEconomy(recs, vehicleName(veh)) : null;
+  const fuelTxt = fuel.kmPerL != null ? fuel.kmPerL.toFixed(1)+' '+ecoUnit(veh) : (fuelEst ? '約'+fuelEst.kmPerL.toFixed(1)+' '+ecoUnit(veh) : '—');
+  const fuelSub = allRecs ? '車ごとに表示' : (fuel.kmPerL != null ? '通算・満タン法' : (fuelEst ? '通算・概算（距離÷給油量）' : '給油2回以上で算出'));
   return '<div class="row kpi-row" id="histKpis">'+
     '<div class="kpi tint tint-month" id="monthKpi"><div class="lbl">今月</div><div class="val">'+escapeHtml(yen(monthSum))+'</div></div>'+
     '<div class="kpi tint tint-year" id="yearKpi"><div class="lbl">今年</div><div class="val">'+escapeHtml(yen(yearSum))+'</div></div>'+
@@ -6469,17 +6530,21 @@ function renderHist(){
   const filters = cats.map(function(c){
     return '<button type="button" class="'+(c===fil?'on':'')+'" data-f="'+escapeHtml(c)+'">'+escapeHtml(c==='all'?'すべて':c)+'</button>';
   }).join('');
-  let ecoMap = {};
+  let ecoMap = {}, estMap = {};
   if(allMode){
-    state.vehicles.forEach(function(v){ Object.assign(ecoMap, C.fuelEconomyByRecordId(recordsOf(v), vehicleName(v))); });
+    state.vehicles.forEach(function(v){
+      Object.assign(ecoMap, C.fuelEconomyByRecordId(recordsOf(v), vehicleName(v)));
+      Object.assign(estMap, C.fuelEstimateByRecordId(recordsOf(v), vehicleName(v)));
+    });
   } else {
     ecoMap = C.fuelEconomyByRecordId(recordsOf(veh), vehicleName(veh));
+    estMap = C.fuelEstimateByRecordId(recordsOf(veh), vehicleName(veh));
   }
   const rows = shown.map(function(r){
     const grade = fuelGradeMeta(r);
     const memo = r.memo || (r.category==='燃費' && r.liters ? (r.liters+'L'+(grade?' '+grade:'')+(r.isFullTank?' 満タン':'')) : (r.subcategory||''));
     const eco = ecoMap[r.id];
-    const kml = (r.category==='燃費' && eco) ? '<span class="kml">'+escapeHtml(fmtKmL(eco.kmPerL))+'</span>' : '';
+    const kml = kmlHtml(r, eco, estMap[r.id]);
     const rv = allMode ? vehicleOfRecord(r) : null;
     const vtag = allMode ? '<span class="hist-veh">'+escapeHtml(rv ? rv.name : (r.vehicle||'不明'))+'</span>' : '';
     return '<div class="hist-item" data-id="'+escapeHtml(r.id)+'">'+
