@@ -30,7 +30,7 @@
 })();
 </script>
 
-<title>CarLog beta 0.9.63</title>
+<title>CarLog beta 0.9.64</title>
 <style>
 :root{
   --asphalt:#0c0e11;
@@ -2696,31 +2696,32 @@ html[data-theme="industrial"] .ap-tbl thead th{background:#141815;}
 html[data-theme="mecha"] .sc-color-panel .scp-head button.scp-more{border-color:#E5B53A;color:#E5B53A;}
 html[data-theme="mecha"] .ap-mchip.on{background:#2f5aa8;border-color:#2f5aa8;color:#fff;}
 
-/* 0.9.63 文字を大きく・ホームの「履歴を見る」を大きなボタンに */
-html .hist-item .d{width:50px;font-size:12px;}
-html .hist-item .t{font-size:15px;}
-html .hist-item .m{font-size:13px;white-space:normal;line-height:1.35;}
-html .hist-item .a{font-size:17px;}
-html .hist-item .kml{font-size:14px;}
+/* 0.9.64 文字サイズ調整・ホームの「履歴を見る」を低くスタイリッシュに */
+html .hist-item .d{width:46px;font-size:12px;}
+html .hist-item .t{font-size:15px;white-space:nowrap;}
+html .hist-item .m{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em;}
+html .hist-item .a{font-size:16px;white-space:nowrap;}
+html .hist-item .kml{font-size:14px;white-space:nowrap;}
 html .hist-item .kml.est{opacity:.72;font-weight:600;}
-html[data-theme] #page-input label.f{font-size:14px;margin:10px 0 5px;}
-html[data-theme] #page-input input[type=number]{min-height:58px;font-size:24px;font-weight:700;}
+html[data-theme] #page-input label.f{font-size:16px;margin:10px 0 5px;white-space:nowrap;}
 html[data-theme] #page-input .check{font-size:14px;}
 #recentCard h2{align-items:center;gap:12px;}
 #recentCard h2 .hint{flex:1;min-width:0;display:block;}
 html[data-theme] #recentCard h2 .hint button.more-link,html #recentCard h2 .hint button.more-link{
-  display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:10px 14px;
-  font-size:17px;font-weight:800;letter-spacing:.06em;line-height:1.2;border-radius:12px;
-  border:2px solid color-mix(in srgb,var(--amber) 60%,transparent);
-  background:color-mix(in srgb,var(--amber) 16%,transparent);color:var(--amber);
+  display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:34px;padding:6px 14px;
+  font-size:14px;font-weight:700;letter-spacing:.12em;line-height:1;border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--amber) 45%,transparent);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--amber) 20%,transparent),color-mix(in srgb,var(--amber) 8%,transparent));
+  color:var(--amber);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 12%,transparent);
   -webkit-tap-highlight-color:transparent;
 }
+#recentCard h2 .hint button.more-link::after{content:"›";font-size:18px;font-weight:600;line-height:1;margin-top:-2px;}
 </style>
 </head>
 <body data-tab="home">
 <header class="topbar">
   <div class="brand">
-    <div class="eyebrow"><span id="verTag">beta 0.9.63</span></div>
+    <div class="eyebrow"><span id="verTag">beta 0.9.64</span></div>
     <h1><span class="brand-logo">CarLog</span> <span class="beta-badge">BETA</span></h1>
     <div class="tagline">愛車の維持費・メンテ記録</div>
   </div>

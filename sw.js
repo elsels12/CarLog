@@ -1,4 +1,4 @@
-const CACHE_NAME = 'carlog-beta-0.9.63';
+const CACHE_NAME = 'carlog-beta-0.9.64';
 const ASSETS = [
   './',
   './index.html',
