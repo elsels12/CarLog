@@ -1,4 +1,4 @@
-/* CarLog beta 0.9.64 — 税額・燃費・点検期限の計算（ブラウザ / Node 共用）
+/* CarLog beta 0.9.65 — 税額・燃費・点検期限の計算（ブラウザ / Node 共用）
  * 税額はすべて「目安」。グリーン化特例・減免・月割・離島/沖縄の自賠責は含まない。
  */
 (function (root, factory) {
@@ -716,8 +716,10 @@
       if (item && item.id && r.maintenanceItemId && r.maintenanceItemId === item.id) return true;
       if (r.maintenanceItemId && item && item.id && r.maintenanceItemId !== item.id) return false;
       if (item.match && typeof item.match === "function") return item.match(r);
-      if (r.category !== item.category) return false;
-      if (item.subcategory && r.subcategory !== item.subcategory) return false;
+      // 0.9.65 修理の記録もメンテナンスの項目として数える
+      if (r.category !== item.category && !(item.category === "メンテナンス" && r.category === "修理")) return false;
+      // 0.9.65 複数選択（｜区切り）のどれかに入っていればその項目の記録として扱う
+      if (item.subcategory && splitSubs(r.subcategory).indexOf(item.subcategory) < 0) return false;
       return true;
     }).slice().sort(function (a, b) {
       var ad = String(a.date || ""), bd = String(b.date || "");
@@ -996,7 +998,16 @@
       { label: "電装・そのほか", subs: ["灯火類", "ワイパー", "消耗品", "その他"] }
     ]
   };
+  // 0.9.65 修理もメンテナンスと同じ内訳（見出しつき）。複数選択は「｜」でつないで1つの内訳欄に保存する
+  SUB_GROUPS["修理"] = SUB_GROUPS["メンテナンス"];
   function subGroupsFor(catId) { return SUB_GROUPS[catId] || null; }
+  var SUB_SEP = "\uFF5C";
+  function splitSubs(s) {
+    if (s == null) return [];
+    return String(s).split(SUB_SEP).map(function (x) { return x.trim(); }).filter(function (x) { return x; });
+  }
+  function joinSubs(list) { return (list || []).filter(function (x) { return x; }).join(SUB_SEP); }
+  function subsLabel(s) { return splitSubs(s).join("\u3001"); }
 
   var CATEGORY_MERGES = {
     "高速代": { id: "交通費", defaultSub: "高速代" },
@@ -1021,6 +1032,12 @@
     { id: "ローン・車両代", label: "ローン・車両代", subs: ["ローン", "車両代"] },
     { id: "罰金・反則金", label: "罰金・反則金", subs: ["反則金", "罰金"] }
   ];
+
+  (function () {
+    var m = null, r = null;
+    CATEGORIES.forEach(function (x) { if (x.id === "メンテナンス") m = x; if (x.id === "修理") r = x; });
+    if (m && r) r.subs = m.subs.slice();
+  })();
 
   function categoryLabel(id) {
     if (id == null || id === "") return "";
@@ -1237,6 +1254,10 @@
     deriveFuel: deriveFuel,
     fuelSourcePlan: fuelSourcePlan,
     lastRecordForItem: lastRecordForItem,
+    splitSubs: splitSubs,
+    joinSubs: joinSubs,
+    subsLabel: subsLabel,
+    SUB_SEP: SUB_SEP,
     lastReplacementBaseline: lastReplacementBaseline,
     isNewerBaseline: isNewerBaseline,
     hasBaselineValue: hasBaselineValue,

@@ -30,7 +30,7 @@
 })();
 </script>
 
-<title>CarLog beta 0.9.64</title>
+<title>CarLog beta 0.9.65</title>
 <style>
 :root{
   --asphalt:#0c0e11;
@@ -2716,12 +2716,22 @@ html[data-theme] #recentCard h2 .hint button.more-link,html #recentCard h2 .hint
   -webkit-tap-highlight-color:transparent;
 }
 #recentCard h2 .hint button.more-link::after{content:"›";font-size:18px;font-weight:600;line-height:1;margin-top:-2px;}
+
+/* 0.9.65 内訳の複数選択・走行距離欄の出し分け */
+#amtOdoGrid.one-col{grid-template-columns:1fr;}
+.sub-multi[hidden]{display:none;}
+.sub-multi .sg-label{font-size:12px;font-weight:800;letter-spacing:.08em;opacity:.7;margin:12px 0 6px;}
+.sub-multi .sg-chips{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;}
+.sub-multi .sg-chips button{min-height:44px;padding:8px 8px;font-size:14px;font-weight:700;line-height:1.25;border-radius:12px;color:inherit;
+  border:1.5px solid color-mix(in srgb,currentColor 22%,transparent);background:color-mix(in srgb,currentColor 7%,transparent);cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.sub-multi .sg-chips button.on{border-color:var(--amber);background:color-mix(in srgb,var(--amber) 22%,transparent);color:var(--amber);}
+.sub-multi .sg-chips button.on::before{content:"✓ ";}
 </style>
 </head>
 <body data-tab="home">
 <header class="topbar">
   <div class="brand">
-    <div class="eyebrow"><span id="verTag">beta 0.9.64</span></div>
+    <div class="eyebrow"><span id="verTag">beta 0.9.65</span></div>
     <h1><span class="brand-logo">CarLog</span> <span class="beta-badge">BETA</span></h1>
     <div class="tagline">愛車の維持費・メンテ記録</div>
   </div>
@@ -5326,6 +5336,13 @@ function openReplacementSheet(itemId){
   bg.classList.add('show');
   bindModalBackdrop(bg);
   document.getElementById('rCancel').onclick = closeModal;
+  (function(){
+    const ro = document.getElementById('rOdo');
+    if(!ro || ro.value==='') return;
+    const def = ro.value; let cleared = false;
+    ro.addEventListener('focus', function(){ if(ro.value===def){ ro.value=''; cleared = true; } });
+    ro.addEventListener('blur', function(){ if(cleared && ro.value===''){ ro.value = def; } cleared = false; });
+  })();
   document.getElementById('rSave').onclick = function(){
     const date = document.getElementById('rDate').value || todayYmd();
     const odoN = readNum('rOdo');
@@ -6024,10 +6041,10 @@ function renderInput(){
     '<input type="hidden" id="fCat" value="'+escapeHtml(cat)+'">'+
     '<input type="hidden" id="fCatId" value="'+escapeHtml(catId)+'">'+
     '<input type="hidden" id="fMaintId" value="'+escapeHtml((rec&&rec.maintenanceItemId)||(preset&&preset.maintenanceItemId)||'')+'">'+
-    '<div id="subRow"><label class="f">内訳</label><div class="sub-select-wrap"><select id="fSub"></select><span class="chev" aria-hidden="true">'+ICO_CHEVRON_DOWN+'</span></div></div>'+
-    '<div class="grid2">'+
+    '<div id="subRow"><label class="f" id="subLabel">内訳</label><div class="sub-select-wrap"><select id="fSub"></select><span class="chev" aria-hidden="true">'+ICO_CHEVRON_DOWN+'</span></div><div id="subMulti" class="sub-multi" hidden></div></div>'+
+    '<div class="grid2" id="amtOdoGrid">'+
       '<div><label class="f">合計金額（円）<span class="auto-tag" id="tag-amount" hidden>自動</span></label><input type="number" id="fAmt" inputmode="numeric" enterkeyhint="next" value="'+escapeHtml(rec&&rec.amount!=null?rec.amount:'')+'"></div>'+
-      '<div><label class="f">走行距離（km）</label><input type="number" id="fOdo" inputmode="decimal" enterkeyhint="done" value="'+escapeHtml(odo)+'"></div>'+
+      '<div id="odoCol"><label class="f">走行距離（km）</label><input type="number" id="fOdo" inputmode="decimal" enterkeyhint="done" value="'+escapeHtml(odo)+'"></div>'+
     '</div>'+
     '<div id="fuelExtra"></div>'+
     '<div id="shakenExtra"></div>'+
@@ -6048,8 +6065,23 @@ function renderInput(){
   if(dd) dd.onclick = function(){ deleteRecord(rec.id); };
   bindInputEnterOrder();
   bindOdoReset(rec);
+  applyOdoVisibility();
 }
-// 0.9.63 給油の新規入力: 走行距離の欄をタップしたら自動入力の値を消して、すぐ打ち直せるようにする
+// 0.9.65 走行距離に意味のないカテゴリでは走行距離欄を隠す（タイヤ・カスタム・サーキットなどでは表示）
+const NO_ODO_CATS = ['洗車・コーティング・ケミカル','駐車場・車庫代','交通費','ローン・車両代','罰金・反則金'];
+function odoHidden(){
+  const cat = (document.getElementById('fCat') && document.getElementById('fCat').value) || '';
+  const cid = (document.getElementById('fCatId') && document.getElementById('fCatId').value) || '';
+  return !cid && NO_ODO_CATS.indexOf(cat) >= 0;
+}
+function applyOdoVisibility(){
+  const col = document.getElementById('odoCol'), grid = document.getElementById('amtOdoGrid');
+  if(!col || !grid) return;
+  const hide = odoHidden();
+  col.style.display = hide ? 'none' : '';
+  grid.classList.toggle('one-col', hide);
+}
+// 0.9.63 新規入力: 走行距離の欄をタップしたら自動入力の値を消して、すぐ打ち直せるようにする（0.9.65 から給油以外のカテゴリも対象）
 // （何も入れずに欄を離れたら元の値に戻す）。記録の編集中は消さない。
 function bindOdoReset(rec){
   const fo = document.getElementById('fOdo');
@@ -6058,8 +6090,7 @@ function bindOdoReset(rec){
   if(def==='') return;
   let cleared = false;
   fo.addEventListener('focus', function(){
-    const cat = (document.getElementById('fCat') && document.getElementById('fCat').value) || '';
-    if(cat==='燃費' && fo.value===def){ fo.value=''; cleared = true; }
+    if(fo.value===def){ fo.value=''; cleared = true; }
   });
   fo.addEventListener('blur', function(){
     if(cleared && fo.value===''){ fo.value = def; }
@@ -6132,6 +6163,7 @@ function applyInputCategory(cat, cid){
   fillShakenExtra(cat, cur, currentVehicle());
   bindInputEnterOrder();
   updateCatSelect();
+  applyOdoVisibility();
 }
 function buildCatBtns(active, rec){
   const box = document.getElementById('catBtns');
@@ -6157,10 +6189,67 @@ function buildCatBtns(active, rec){
     if(sheet && sheet.classList.contains('cat-sheet')) closeModal();
   };
 }
+// 0.9.65 メンテナンス・修理は内訳を複数選べる（ボタンをタップで選択／解除）
+const MULTI_SUB_CATS = ['メンテナンス','修理'];
+function subIsMulti(){
+  const cat = (document.getElementById('fCat') && document.getElementById('fCat').value) || '';
+  const cid = (document.getElementById('fCatId') && document.getElementById('fCatId').value) || '';
+  return !cid && MULTI_SUB_CATS.indexOf(cat) >= 0;
+}
+function readSubValue(){
+  if(subIsMulti()){
+    const on = Array.prototype.map.call(document.querySelectorAll('#subMulti .sg-chips button.on'), function(b){ return b.getAttribute('data-sub'); });
+    return on.length ? C.joinSubs(on) : 'その他';
+  }
+  return document.getElementById('fSub').value || '';
+}
+function fillSubsMulti(def, subs, selectedList){
+  const box = document.getElementById('subMulti');
+  const groups = (C.subGroupsFor && def) ? C.subGroupsFor(def.id) : null;
+  const used = {}, secs = [];
+  (groups || []).forEach(function(g){
+    const items = g.subs.filter(function(x){ return subs.indexOf(x)>=0; });
+    items.forEach(function(x){ used[x]=1; });
+    if(items.length) secs.push({ label:g.label, items:items });
+  });
+  const rest = subs.filter(function(x){ return !used[x]; });
+  selectedList.forEach(function(x){ if(!used[x] && rest.indexOf(x)<0) rest.push(x); });
+  if(rest.length) secs.push({ label:'自分で追加・そのほか', items:rest });
+  const chip = function(x){
+    const on = selectedList.indexOf(x)>=0;
+    return '<button type="button" class="'+(on?'on':'')+'" data-sub="'+escapeHtml(x)+'" aria-pressed="'+(on?'true':'false')+'">'+escapeHtml(x)+'</button>';
+  };
+  box.innerHTML = secs.map(function(g){
+    return '<div class="sg-label">'+escapeHtml(g.label)+'</div><div class="sg-chips">'+g.items.map(chip).join('')+'</div>';
+  }).join('') + '<div class="help">タップで選択／もう一度タップで解除。複数選べます（選んだ項目ぜんぶの点検アラートが更新されます）。</div>';
+  box.onclick = function(e){
+    const b = e.target.closest('button[data-sub]');
+    if(!b) return;
+    const on = !b.classList.contains('on');
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  };
+}
 function fillSubs(cat, selected, customId){
   const def = findCatDef(cat, customId || (document.getElementById('fCatId') && document.getElementById('fCatId').value));
   const subs = (def && def.subs && def.subs.length) ? def.subs.slice() : [cat || 'その他'];
   const sel = document.getElementById('fSub');
+  const multiBox = document.getElementById('subMulti');
+  const wrap = sel && sel.closest ? sel.closest('.sub-select-wrap') : null;
+  const lbl = document.getElementById('subLabel');
+  if(subIsMulti() && multiBox){
+    sel.innerHTML = '';
+    if(wrap) wrap.style.display = 'none';
+    multiBox.hidden = false;
+    if(lbl) lbl.textContent = '内訳（複数選択できます）';
+    fillSubsMulti(def, subs, C.splitSubs(selected));
+    const row = document.getElementById('subRow');
+    if(row) row.style.display = '';
+    return;
+  }
+  if(multiBox){ multiBox.hidden = true; multiBox.innerHTML = ''; }
+  if(wrap) wrap.style.display = '';
+  if(lbl) lbl.textContent = '内訳';
   const subsLen = subs.length;
   let cur = selected && subs.indexOf(selected)>=0 ? selected : subs[0];
   if(selected && subs.indexOf(selected)<0){
@@ -6305,6 +6394,10 @@ function bindGradeChips(){
     });
   };
 }
+// 0.9.65 満タン欄は最初はOFF。新規入力では前回のON/OFFを引き継ぐ
+function lastFullPref(){
+  try { return localStorage.getItem('carlog_lastFull')==='1'; } catch(e) { return false; }
+}
 function fillFuelExtra(cat, rec){
   const box = document.getElementById('fuelExtra');
   const amtTag = document.getElementById('tag-amount');
@@ -6319,7 +6412,7 @@ function fillFuelExtra(cat, rec){
       '<div><label class="f">'+(isEvVeh()?'充電量（kWh）':'給油量（ℓ）')+'<span class="auto-tag" id="tag-liters" hidden>自動</span></label><input type="number" id="fLiters" inputmode="decimal" step="0.01" enterkeyhint="next" value="'+escapeHtml(rec&&rec.liters!=null?rec.liters:'')+'"></div>'+
       '<div><label class="f">'+(isEvVeh()?'単価（円/kWh）':'単価（円/L）')+'<span class="auto-tag" id="tag-unitPrice" hidden>自動</span></label><input type="number" id="fUnit" inputmode="decimal" step="0.1" enterkeyhint="next" value="'+escapeHtml(rec&&rec.unitPrice!=null?rec.unitPrice:'')+'"></div>'+
     '</div>'+
-    '<label class="check"><input type="checkbox" id="fFull"'+(rec&&rec.isFullTank?' checked':'')+'>'+(isEvVeh()?'満充電（満充電法で電費を計算）':'満タン（満タン法で燃費を計算）')+'</label>'+
+    '<label class="check"><input type="checkbox" id="fFull"'+((rec ? rec.isFullTank : lastFullPref())?' checked':'')+'>'+(isEvVeh()?'満充電（満充電法で電費を計算）':'満タン（満タン法で燃費を計算）')+'</label>'+
     (isEvVeh()?'':gradeChipsHtml((rec && rec.fuelGrade) || lastFuelGradeFor(currentVehicle())))+
     '<div class="help">合計・'+(isEvVeh()?'充電量':'給油量')+'・単価は、入力した2つから残りを自動で出します（自動の欄は薄く表示。自分で直すとその値が優先されます）。'+(isEvVeh()?'区間の電費は前回の満充電からの距離÷その間の充電量（途中の充電も含む）です。満充電にしなくても、前回の記録からの距離÷今回の充電量で「約」付きの概算を出します（誤差は大きめ）。':'区間燃費は前回の満タンからの距離÷その間の給油量（途中の給油も含む）です。満タンにしなくても、前回の記録からの距離÷今回の給油量で「約」付きの概算を出します（満タン法より誤差は大きめ。ためるほど正確に近づきます）。')+'油種は任意で、同じボタンをもう一度押すと外せます。</div>';
   bindFuelCalc();
@@ -6375,9 +6468,9 @@ function saveForm(){
     category: cat,
     categoryId: (document.getElementById('fCatId') && document.getElementById('fCatId').value) || '',
     maintenanceItemId: (document.getElementById('fMaintId') && document.getElementById('fMaintId').value) || (state.editId && rec0 && rec0.maintenanceItemId) || '',
-    subcategory: document.getElementById('fSub').value || '',
+    subcategory: readSubValue(),
     amount: readNum('fAmt'),
-    odometer: readNum('fOdo'),
+    odometer: odoHidden() ? (rec0 && rec0.odometer!=null ? rec0.odometer : null) : readNum('fOdo'),
     memo: document.getElementById('fMemo').value || '',
     liters: null, unitPrice: null, isFullTank: false, fuelGrade: '',
     weightTax: null, liability: null, stampFee: null, serviceFee: null,
@@ -6389,6 +6482,7 @@ function saveForm(){
     rec.liters = readNum('fLiters');
     rec.unitPrice = readNum('fUnit');
     rec.isFullTank = !!(document.getElementById('fFull') && document.getElementById('fFull').checked);
+    try { localStorage.setItem('carlog_lastFull', rec.isFullTank ? '1' : '0'); } catch(e) {}
     rec.fuelGrade = normalizeFuelGrade(document.getElementById('fGrade') && document.getElementById('fGrade').value);
     if((rec.amount==null || rec.amount===0) && rec.liters && rec.unitPrice) rec.amount = Math.round(rec.liters*rec.unitPrice);
     veh.lastFuelGrade = rec.fuelGrade;
@@ -6543,14 +6637,14 @@ function renderHist(){
   }
   const rows = shown.map(function(r){
     const grade = fuelGradeMeta(r);
-    const memo = r.memo || (r.category==='燃費' && r.liters ? (r.liters+'L'+(grade?' '+grade:'')+(r.isFullTank?' 満タン':'')) : (r.subcategory||''));
+    const memo = r.memo || (r.category==='燃費' && r.liters ? (r.liters+'L'+(grade?' '+grade:'')+(r.isFullTank?' 満タン':'')) : C.subsLabel(r.subcategory||''));
     const eco = ecoMap[r.id];
     const kml = kmlHtml(r, eco, estMap[r.id]);
     const rv = allMode ? vehicleOfRecord(r) : null;
     const vtag = allMode ? '<span class="hist-veh">'+escapeHtml(rv ? rv.name : (r.vehicle||'不明'))+'</span>' : '';
     return '<div class="hist-item" data-id="'+escapeHtml(r.id)+'">'+
       '<div class="d">'+escapeHtml(fmtDate(r.date))+'</div>'+
-      '<div class="b"><div class="t">'+escapeHtml(recordCategoryName(r))+(r.subcategory && r.subcategory!==recordCategoryName(r)?' · '+escapeHtml(r.subcategory):'')+(grade?' · '+escapeHtml(grade):'')+kml+'</div>'+
+      '<div class="b"><div class="t">'+escapeHtml(recordCategoryName(r))+(r.subcategory && r.subcategory!==recordCategoryName(r)?' · '+escapeHtml(C.subsLabel(r.subcategory)):'')+(grade?' · '+escapeHtml(grade):'')+kml+'</div>'+
       '<div class="m">'+vtag+escapeHtml(memo)+(r.odometer!=null?' · '+escapeHtml(km(r.odometer)):'')+'</div></div>'+
       '<div class="a">'+escapeHtml(yen(r.amount))+'</div></div>';
   }).join('') || '<div class="empty">記録はまだありません</div>';
@@ -9330,7 +9424,7 @@ function applyBuiltinSubsFromRow(row){
   persistSettings();
 }
 function bsRecordCount(catId, sub){
-  return state.records.filter(function(r){ return !r.deleted && !r.categoryId && r.category===catId && r.subcategory===sub; }).length;
+  return state.records.filter(function(r){ return !r.deleted && !r.categoryId && r.category===catId && C.splitSubs(r.subcategory).indexOf(sub)>=0; }).length;
 }
 let bsCurCat = 'メンテナンス';
 function builtinSubsCardHtml(){
@@ -9446,7 +9540,7 @@ function openBuiltinSubRename(catId, sub, done){
     if(chk && chk.checked){
       const now = new Date().toISOString();
       state.records.forEach(function(r){
-        if(!r.deleted && !r.categoryId && r.category===catId && r.subcategory===sub){ r.subcategory = name; r.updatedAt = now; markPending(r.id, now); moved++; }
+        if(!r.deleted && !r.categoryId && r.category===catId && C.splitSubs(r.subcategory).indexOf(sub)>=0){ r.subcategory = C.joinSubs(C.splitSubs(r.subcategory).map(function(x){ return x===sub ? name : x; })); r.updatedAt = now; markPending(r.id, now); moved++; }
       });
       if(moved){ persistRecords(); updateSyncBtn(); }
     }
