@@ -30,7 +30,7 @@
 })();
 </script>
 
-<title>CarLog beta 0.9.66</title>
+<title>CarLog beta 0.9.67</title>
 <style>
 :root{
   --asphalt:#0c0e11;
@@ -2735,12 +2735,32 @@ html[data-theme] #page-input input[type=number]{min-height:42px;padding:6px 12px
 .hist-item .subtree li:first-child::before{top:-7px;}
 .hist-item .subtree li:last-child::before{bottom:50%;}
 .hist-item .subtree li::after{content:"";position:absolute;left:0;top:50%;width:14px;border-top:2px solid color-mix(in srgb,var(--amber) 55%,transparent);}
+
+/* 0.9.67 入力画面をメモまで1画面に収める */
+html[data-theme] #page-input h2{margin-bottom:2px;}
+html[data-theme] #page-input label.f{margin:6px 0 3px;}
+html[data-theme] #page-input .dc-row{gap:10px;}
+html[data-theme] #page-input .dc-row input[type=date]#fDate{width:100%;max-width:100%;display:block;min-height:42px;padding:6px 10px;font-size:16px;box-sizing:border-box;}
+html[data-theme] #page-input .cat-select{min-height:42px;padding:6px 10px;gap:6px;margin:0;font-size:15px;}
+html[data-theme] #page-input .cat-select .icn{width:22px;height:22px;}
+html[data-theme] #page-input .cat-select .icn svg{width:20px;height:20px;}
+html[data-theme] #page-input .sub-select-wrap{margin:0 0 4px;}
+html[data-theme] #page-input .check{margin-top:6px;}
+html[data-theme] #page-input .grade-row{display:flex;align-items:center;gap:10px;margin-top:6px;}
+html[data-theme] #page-input .grade-row label.f{margin:0;flex:0 0 auto;}
+html[data-theme] #page-input .grade-row .grade-chips{flex:1;margin:0;flex-wrap:nowrap;}
+html[data-theme] #page-input .grade-chips button{min-height:38px;padding:6px 4px;border-radius:10px;}
+html[data-theme] #page-input textarea{min-height:44px;height:44px;padding:8px 10px;}
+.input-notes{margin:10px 12px 0;padding:12px 14px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:color-mix(in srgb,currentColor 5%,transparent);}
+.input-notes[hidden]{display:none;}
+.input-notes .notes-title{font-size:12px;font-weight:800;letter-spacing:.08em;opacity:.75;margin:0 0 6px;}
+.input-notes .help{margin:0 0 8px;}
 </style>
 </head>
 <body data-tab="home">
 <header class="topbar">
   <div class="brand">
-    <div class="eyebrow"><span id="verTag">beta 0.9.66</span></div>
+    <div class="eyebrow"><span id="verTag">beta 0.9.67</span></div>
     <h1><span class="brand-logo">CarLog</span> <span class="beta-badge">BETA</span></h1>
     <div class="tagline">愛車の維持費・メンテ記録</div>
   </div>
@@ -6050,9 +6070,10 @@ function renderInput(){
   document.getElementById('page-input').innerHTML =
     '<div class="card tint tint-input">'+
     '<h2>'+(rec?'記録を編集':'新規入力')+(rec?' <span class="hint">ID '+escapeHtml(rec.id)+'</span>':'')+'</h2>'+
-    '<label class="f">日付</label><input type="date" id="fDate" value="'+escapeHtml(date)+'">'+
-    '<label class="f">カテゴリ</label>'+
-    '<button type="button" class="cat-select" id="catSelect" aria-haspopup="dialog" aria-expanded="false"></button>'+
+    '<div class="grid2 dc-row">'+
+      '<div><label class="f">日付</label><input type="date" id="fDate" value="'+escapeHtml(date)+'"></div>'+
+      '<div><label class="f">カテゴリ</label><button type="button" class="cat-select" id="catSelect" aria-haspopup="dialog" aria-expanded="false"></button></div>'+
+    '</div>'+
     '<input type="hidden" id="fCat" value="'+escapeHtml(cat)+'">'+
     '<input type="hidden" id="fCatId" value="'+escapeHtml(catId)+'">'+
     '<input type="hidden" id="fMaintId" value="'+escapeHtml((rec&&rec.maintenanceItemId)||(preset&&preset.maintenanceItemId)||'')+'">'+
@@ -6067,7 +6088,8 @@ function renderInput(){
     '<div class="btn-row input-actions"><button type="button" class="btn primary" id="btnSave">保存</button>'+
     (rec?'<button type="button" class="btn danger" id="btnDel">削除</button>':'')+
     '<button type="button" class="btn ghost" id="btnReset">クリア</button></div>'+
-    '</div>';
+    '</div>'+
+    '<div id="inputNotes" class="input-notes" hidden></div>';
   updateCatSelect();
   document.getElementById('catSelect').onclick = function(){ openCatSheet(); };
   fillSubs(cat, presetSub, catId);
@@ -6081,8 +6103,26 @@ function renderInput(){
   bindInputEnterOrder();
   bindOdoReset(rec);
   applyOdoVisibility();
+  sweepHelpToNotes();
 }
 // 0.9.65 走行距離に意味のないカテゴリでは走行距離欄を隠す（タイヤ・カスタム・サーキットなどでは表示）
+// 0.9.67 入力画面の細かい説明は、1画面に収めるため画面の一番下の「入力のヒント」にまとめる
+function sweepHelpToNotes(){
+  const notes = document.getElementById('inputNotes');
+  if(!notes) return;
+  notes.innerHTML = '';
+  ['subMulti','fuelExtra','shakenExtra'].forEach(function(id){
+    const box = document.getElementById(id);
+    if(!box) return;
+    Array.prototype.slice.call(box.querySelectorAll('.help')).forEach(function(h){ notes.appendChild(h); });
+  });
+  if(notes.children.length){
+    const t = document.createElement('div');
+    t.className = 'notes-title'; t.textContent = '入力のヒント';
+    notes.insertBefore(t, notes.firstChild);
+    notes.hidden = false;
+  } else { notes.hidden = true; }
+}
 const NO_ODO_CATS = ['洗車・コーティング・ケミカル','駐車場・車庫代','交通費','ローン・車両代','罰金・反則金'];
 function odoHidden(){
   const cat = (document.getElementById('fCat') && document.getElementById('fCat').value) || '';
@@ -6145,7 +6185,7 @@ function updateCatSelect(){
   const btn = document.getElementById('catSelect');
   if(!btn) return;
   const def = selectedCategoryDef();
-  const name = def.label || def.id || '';
+  const name = chipDisplayLabel(def) || def.label || def.id || '';
   btn.innerHTML = '<span class="icn">'+shortcutSvg(categoryIconId(def))+'</span><span class="lbl">'+escapeHtml(name)+'</span><span class="chev" aria-hidden="true">'+ICO_CHEVRON_DOWN+'</span>';
   btn.setAttribute('aria-label', 'カテゴリ '+name);
   btn.setAttribute('aria-expanded', 'false');
@@ -6179,6 +6219,7 @@ function applyInputCategory(cat, cid){
   bindInputEnterOrder();
   updateCatSelect();
   applyOdoVisibility();
+  sweepHelpToNotes();
 }
 function buildCatBtns(active, rec){
   const box = document.getElementById('catBtns');
@@ -6384,12 +6425,12 @@ function fuelGradeMeta(r){
 }
 function gradeChipsHtml(selected){
   const cur = normalizeFuelGrade(selected);
-  return '<label class="f">油種（任意）</label>'+
+  return '<div class="grade-row"><label class="f">油種</label>'+
     '<div class="grade-chips cats" id="fGradeChips">'+
     FUEL_GRADES.map(function(g){
       return '<button type="button" class="'+(g===cur?'on':'')+'" data-grade="'+escapeHtml(g)+'" aria-pressed="'+(g===cur?'true':'false')+'">'+escapeHtml(g)+'</button>';
     }).join('')+
-    '</div>'+
+    '</div></div>'+
     '<input type="hidden" id="fGrade" value="'+escapeHtml(cur)+'">';
 }
 function bindGradeChips(){
@@ -6427,9 +6468,9 @@ function fillFuelExtra(cat, rec){
       '<div><label class="f">'+(isEvVeh()?'充電量（kWh）':'給油量（ℓ）')+'<span class="auto-tag" id="tag-liters" hidden>自動</span></label><input type="number" id="fLiters" inputmode="decimal" step="0.01" enterkeyhint="next" value="'+escapeHtml(rec&&rec.liters!=null?rec.liters:'')+'"></div>'+
       '<div><label class="f">'+(isEvVeh()?'単価（円/kWh）':'単価（円/L）')+'<span class="auto-tag" id="tag-unitPrice" hidden>自動</span></label><input type="number" id="fUnit" inputmode="decimal" step="0.1" enterkeyhint="next" value="'+escapeHtml(rec&&rec.unitPrice!=null?rec.unitPrice:'')+'"></div>'+
     '</div>'+
-    '<label class="check"><input type="checkbox" id="fFull"'+((rec ? rec.isFullTank : lastFullPref())?' checked':'')+'>'+(isEvVeh()?'満充電（満充電法で電費を計算）':'満タン（満タン法で燃費を計算）')+'</label>'+
+    '<label class="check"><input type="checkbox" id="fFull"'+((rec ? rec.isFullTank : lastFullPref())?' checked':'')+'>'+(isEvVeh()?'満充電':'満タン')+'</label>'+
     (isEvVeh()?'':gradeChipsHtml((rec && rec.fuelGrade) || lastFuelGradeFor(currentVehicle())))+
-    '<div class="help">合計・'+(isEvVeh()?'充電量':'給油量')+'・単価は、入力した2つから残りを自動で出します（自動の欄は薄く表示。自分で直すとその値が優先されます）。'+(isEvVeh()?'区間の電費は前回の満充電からの距離÷その間の充電量（途中の充電も含む）です。満充電にしなくても、前回の記録からの距離÷今回の充電量で「約」付きの概算を出します（誤差は大きめ）。':'区間燃費は前回の満タンからの距離÷その間の給油量（途中の給油も含む）です。満タンにしなくても、前回の記録からの距離÷今回の給油量で「約」付きの概算を出します（満タン法より誤差は大きめ。ためるほど正確に近づきます）。')+'油種は任意で、同じボタンをもう一度押すと外せます。</div>';
+    '<div class="help">'+(isEvVeh()?'満充電にチェックすると満充電法で電費を計算します。':'満タンにチェックすると満タン法で燃費を計算します。')+'合計・'+(isEvVeh()?'充電量':'給油量')+'・単価は、入力した2つから残りを自動で出します（自動の欄は薄く表示。自分で直すとその値が優先されます）。'+(isEvVeh()?'区間の電費は前回の満充電からの距離÷その間の充電量（途中の充電も含む）です。満充電にしなくても、前回の記録からの距離÷今回の充電量で「約」付きの概算を出します（誤差は大きめ）。':'区間燃費は前回の満タンからの距離÷その間の給油量（途中の給油も含む）です。満タンにしなくても、前回の記録からの距離÷今回の給油量で「約」付きの概算を出します（満タン法より誤差は大きめ。ためるほど正確に近づきます）。')+'油種は任意で、同じボタンをもう一度押すと外せます。</div>';
   bindFuelCalc();
   bindGradeChips();
 }
