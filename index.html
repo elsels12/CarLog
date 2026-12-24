@@ -30,7 +30,7 @@
 })();
 </script>
 
-<title>CarLog beta 0.9.65</title>
+<title>CarLog beta 0.9.66</title>
 <style>
 :root{
   --asphalt:#0c0e11;
@@ -2726,12 +2726,21 @@ html[data-theme] #recentCard h2 .hint button.more-link,html #recentCard h2 .hint
   border:1.5px solid color-mix(in srgb,currentColor 22%,transparent);background:color-mix(in srgb,currentColor 7%,transparent);cursor:pointer;-webkit-tap-highlight-color:transparent;}
 .sub-multi .sg-chips button.on{border-color:var(--amber);background:color-mix(in srgb,var(--amber) 22%,transparent);color:var(--amber);}
 .sub-multi .sg-chips button.on::before{content:"✓ ";}
+
+/* 0.9.66 入力欄の余白を適正に・複数選択の内訳をツリー表示に */
+html[data-theme] #page-input input[type=number]{min-height:42px;padding:6px 12px;line-height:1.25;font-size:18px;}
+.hist-item .subtree{list-style:none;margin:3px 0 3px 4px;padding:0;}
+.hist-item .subtree li{position:relative;padding:3px 0 3px 20px;font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.hist-item .subtree li::before{content:"";position:absolute;left:0;top:0;bottom:0;border-left:2px solid color-mix(in srgb,var(--amber) 55%,transparent);}
+.hist-item .subtree li:first-child::before{top:-7px;}
+.hist-item .subtree li:last-child::before{bottom:50%;}
+.hist-item .subtree li::after{content:"";position:absolute;left:0;top:50%;width:14px;border-top:2px solid color-mix(in srgb,var(--amber) 55%,transparent);}
 </style>
 </head>
 <body data-tab="home">
 <header class="topbar">
   <div class="brand">
-    <div class="eyebrow"><span id="verTag">beta 0.9.65</span></div>
+    <div class="eyebrow"><span id="verTag">beta 0.9.66</span></div>
     <h1><span class="brand-logo">CarLog</span> <span class="beta-badge">BETA</span></h1>
     <div class="tagline">愛車の維持費・メンテ記録</div>
   </div>
@@ -5552,6 +5561,12 @@ function fmtKmL(n){
   if(n==null || n==='' || !isFinite(Number(n))) return '—';
   return Number(n).toFixed(1)+' '+ecoUnit();
 }
+// 0.9.66 複数選択した内訳はツリー（枠線でつながった表示）で出す
+function subTreeHtml(r){
+  const list = C.splitSubs(r && r.subcategory);
+  if(list.length < 2) return '';
+  return '<ul class="subtree">'+list.map(function(x){ return '<li>'+escapeHtml(x)+'</li>'; }).join('')+'</ul>';
+}
 // 履歴の燃費表示: 満タン法で出せたら通常表示、出せないときは距離÷給油量の概算を「約」付きで薄く表示
 function kmlHtml(r, eco, est){
   if(r.category!=='燃費') return '';
@@ -5656,7 +5671,7 @@ function renderHome(){
     const kml = kmlHtml(r, eco, estMap[r.id]);
     return '<div class="hist-item" data-id="'+escapeHtml(r.id)+'">'+
       '<div class="d">'+escapeHtml(fmtDate(r.date))+'</div>'+
-      '<div class="b"><div class="t">'+escapeHtml(recordCategoryName(r))+kml+'</div>'+
+      '<div class="b"><div class="t">'+escapeHtml(recordCategoryName(r))+kml+'</div>'+subTreeHtml(r)+
       '<div class="m">'+(r.odometer!=null?escapeHtml(km(r.odometer)):'')+(r.category==='燃費' && r.liters?escapeHtml(' · '+r.liters+'L'):'')+(fuelGradeMeta(r)?' · '+escapeHtml(fuelGradeMeta(r)):'')+'</div></div>'+
       '<div class="a">'+escapeHtml(yen(r.amount))+'</div></div>';
   }).join('') : '<div class="empty">記録はまだありません</div>';
@@ -6637,15 +6652,15 @@ function renderHist(){
   }
   const rows = shown.map(function(r){
     const grade = fuelGradeMeta(r);
-    const memo = r.memo || (r.category==='燃費' && r.liters ? (r.liters+'L'+(grade?' '+grade:'')+(r.isFullTank?' 満タン':'')) : C.subsLabel(r.subcategory||''));
+    const memo = r.memo || (r.category==='燃費' && r.liters ? (r.liters+'L'+(grade?' '+grade:'')+(r.isFullTank?' 満タン':'')) : (C.splitSubs(r.subcategory).length>1 ? '' : C.subsLabel(r.subcategory||'')));
     const eco = ecoMap[r.id];
     const kml = kmlHtml(r, eco, estMap[r.id]);
     const rv = allMode ? vehicleOfRecord(r) : null;
     const vtag = allMode ? '<span class="hist-veh">'+escapeHtml(rv ? rv.name : (r.vehicle||'不明'))+'</span>' : '';
     return '<div class="hist-item" data-id="'+escapeHtml(r.id)+'">'+
       '<div class="d">'+escapeHtml(fmtDate(r.date))+'</div>'+
-      '<div class="b"><div class="t">'+escapeHtml(recordCategoryName(r))+(r.subcategory && r.subcategory!==recordCategoryName(r)?' · '+escapeHtml(C.subsLabel(r.subcategory)):'')+(grade?' · '+escapeHtml(grade):'')+kml+'</div>'+
-      '<div class="m">'+vtag+escapeHtml(memo)+(r.odometer!=null?' · '+escapeHtml(km(r.odometer)):'')+'</div></div>'+
+      '<div class="b"><div class="t">'+escapeHtml(recordCategoryName(r))+(r.subcategory && C.splitSubs(r.subcategory).length<2 && r.subcategory!==recordCategoryName(r)?' · '+escapeHtml(C.subsLabel(r.subcategory)):'')+(grade?' · '+escapeHtml(grade):'')+kml+'</div>'+subTreeHtml(r)+
+      '<div class="m">'+vtag+escapeHtml(memo)+(memo && r.odometer!=null?' · ':'')+(r.odometer!=null?escapeHtml(km(r.odometer)):'')+'</div></div>'+
       '<div class="a">'+escapeHtml(yen(r.amount))+'</div></div>';
   }).join('') || '<div class="empty">記録はまだありません</div>';
   const yr = yearToDateRange(new Date());
