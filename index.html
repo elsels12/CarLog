@@ -30,7 +30,7 @@
 })();
 </script>
 
-<title>CarLog beta 0.9.73</title>
+<title>CarLog beta 0.9.75</title>
 <style>
 :root{
   --asphalt:#0c0e11;
@@ -2778,12 +2778,12 @@ html[data-theme] #page-input textarea{min-height:40px;height:40px;padding:6px 10
 .input-notes .help{margin:0 0 8px;}
 html .topbar #verTag{text-transform:none;letter-spacing:.04em;font-size:11px;padding:1px 6px;}
 
-/* 0.9.73 点検の編集ボタンを押しやすい横長ボタンに */
+/* 0.9.75 点検の編集ボタンを押しやすい横長ボタンに */
 html .alert-card-head .alert-edit{box-sizing:border-box;width:auto;height:28px;min-width:0;min-height:0;margin:0 0 0 6px;padding:0 10px 0 8px;gap:4px;font-size:12px;font-weight:700;letter-spacing:.04em;line-height:1;border-radius:999px;white-space:nowrap;}
 html .alert-card-head .alert-edit svg{width:13px;height:13px;}
 html .alert-card-head .alert-edit::before{left:-6px;right:-6px;top:-8px;bottom:-8px;width:auto;height:auto;transform:none;}
 @media (max-width:360px){html .alert-card-head .alert-edit{height:26px;padding:0 8px 0 6px;font-size:11px;margin-left:4px;}}
-/* 0.9.73 CarLog のロゴをテーマごとに少しだけおしゃれに（Car＝本文色、Log＝テーマのアクセント色） */
+/* 0.9.75 CarLog のロゴをテーマごとに少しだけおしゃれに（Car＝本文色、Log＝テーマのアクセント色） */
 .topbar h1 .brand-logo{position:relative;display:inline-block;font-weight:800;letter-spacing:.05em;line-height:1.1;}
 .topbar h1 .bl-log{color:var(--screen);}
 html[data-theme="industrial"] .topbar h1 .brand-logo{letter-spacing:.09em;padding-bottom:3px;}
@@ -2803,12 +2803,14 @@ html[data-theme="marchen"] .topbar h1 .brand-logo::after{content:"✦";font-size
 html[data-theme="pastel"] .topbar h1 .brand-logo{padding-bottom:4px;}
 html[data-theme="pastel"] .topbar h1 .brand-logo::after{content:"";position:absolute;left:0;right:30%;bottom:0;height:3px;border-radius:3px;background:linear-gradient(90deg,#f4b6c2,#c9c4ee,#b8e0cf);}
 html[data-theme="flower"] .topbar h1 .brand-logo::after{content:"✿";font-size:.55em;margin-left:3px;vertical-align:super;color:var(--screen);}
+html[data-theme] #page-input input[type=date]#fDate{width:50%;}
+html[data-theme] .alert-card .alert-action{min-height:34px;height:34px;padding:0 16px;font-size:14px;}
 </style>
 </head>
 <body data-tab="home">
 <header class="topbar">
   <div class="brand">
-    <h1><span class="brand-logo"><span class="bl-car">Car</span><span class="bl-log">Log</span></span> <span class="beta-badge" id="verTag">v0.9.73</span></h1>
+    <h1><span class="brand-logo"><span class="bl-car">Car</span><span class="bl-log">Log</span></span> <span class="beta-badge" id="verTag">v0.9.75</span></h1>
   </div>
   <div class="veh-title-wrap" id="vehicleTitleWrap" hidden>
     <span class="veh-title" id="vehicleTitle" aria-hidden="true"></span>
