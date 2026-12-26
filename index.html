@@ -30,7 +30,7 @@
 })();
 </script>
 
-<title>CarLog beta 0.9.75</title>
+<title>CarLog beta 0.9.76</title>
 <style>
 :root{
   --asphalt:#0c0e11;
@@ -2778,12 +2778,12 @@ html[data-theme] #page-input textarea{min-height:40px;height:40px;padding:6px 10
 .input-notes .help{margin:0 0 8px;}
 html .topbar #verTag{text-transform:none;letter-spacing:.04em;font-size:11px;padding:1px 6px;}
 
-/* 0.9.75 点検の編集ボタンを押しやすい横長ボタンに */
+/* 0.9.76 点検の編集ボタンを押しやすい横長ボタンに */
 html .alert-card-head .alert-edit{box-sizing:border-box;width:auto;height:28px;min-width:0;min-height:0;margin:0 0 0 6px;padding:0 10px 0 8px;gap:4px;font-size:12px;font-weight:700;letter-spacing:.04em;line-height:1;border-radius:999px;white-space:nowrap;}
 html .alert-card-head .alert-edit svg{width:13px;height:13px;}
 html .alert-card-head .alert-edit::before{left:-6px;right:-6px;top:-8px;bottom:-8px;width:auto;height:auto;transform:none;}
 @media (max-width:360px){html .alert-card-head .alert-edit{height:26px;padding:0 8px 0 6px;font-size:11px;margin-left:4px;}}
-/* 0.9.75 CarLog のロゴをテーマごとに少しだけおしゃれに（Car＝本文色、Log＝テーマのアクセント色） */
+/* 0.9.76 CarLog のロゴをテーマごとに少しだけおしゃれに（Car＝本文色、Log＝テーマのアクセント色） */
 .topbar h1 .brand-logo{position:relative;display:inline-block;font-weight:800;letter-spacing:.05em;line-height:1.1;}
 .topbar h1 .bl-log{color:var(--screen);}
 html[data-theme="industrial"] .topbar h1 .brand-logo{letter-spacing:.09em;padding-bottom:3px;}
@@ -2805,12 +2805,17 @@ html[data-theme="pastel"] .topbar h1 .brand-logo::after{content:"";position:abso
 html[data-theme="flower"] .topbar h1 .brand-logo::after{content:"✿";font-size:.55em;margin-left:3px;vertical-align:super;color:var(--screen);}
 html[data-theme] #page-input input[type=date]#fDate{width:50%;}
 html[data-theme] .alert-card .alert-action{min-height:34px;height:34px;padding:0 16px;font-size:14px;}
+html .alert-card .alert-card-actions .alert-edit{position:relative;box-sizing:border-box;width:auto;height:34px;min-width:0;min-height:0;margin:0;padding:0 12px 0 10px;gap:4px;font-size:14px;font-weight:700;letter-spacing:.02em;line-height:1;border-radius:999px;white-space:nowrap;}
+html .alert-card .alert-card-actions .alert-edit svg{width:14px;height:14px;}
+html .alert-card .alert-card-actions .alert-edit::before{content:"";position:absolute;left:-3px;right:-3px;top:-4px;bottom:-4px;width:auto;height:auto;transform:none;}
+html .alert-card .alert-card-actions{gap:8px;}
+html .alert-card .alert-card-actions .alert-edit{border:1px solid color-mix(in srgb,var(--paper-dim) 45%,transparent);background:color-mix(in srgb,var(--paper-dim) 12%,transparent);}
 </style>
 </head>
 <body data-tab="home">
 <header class="topbar">
   <div class="brand">
-    <h1><span class="brand-logo"><span class="bl-car">Car</span><span class="bl-log">Log</span></span> <span class="beta-badge" id="verTag">v0.9.75</span></h1>
+    <h1><span class="brand-logo"><span class="bl-car">Car</span><span class="bl-log">Log</span></span> <span class="beta-badge" id="verTag">v0.9.76</span></h1>
   </div>
   <div class="veh-title-wrap" id="vehicleTitleWrap" hidden>
     <span class="veh-title" id="vehicleTitle" aria-hidden="true"></span>
@@ -5941,9 +5946,10 @@ function alertCardHtml(a, opts){
   if(canRec) actions.push('<button type="button" class="alert-action" data-rec-int="'+escapeHtml(item.id)+'">完了</button>');
   if(canEdit && variant==='B') actions.push('<span class="alert-chevron" aria-hidden="true">'+ICO_CHEVRON+'</span>');
   const editBtn = (canEdit && variant==='A') ? '<button type="button" class="alert-edit" data-edit-int="'+escapeHtml(item.id)+'" aria-label="編集">'+ICO_PENCIL+'<span class="ae-t">編集</span></button>' : '';
+  if(editBtn) actions.unshift(editBtn);
   const editAttr = (canEdit && variant==='B') ? ' data-edit-int="'+escapeHtml(item.id)+'"' : '';
   return '<div class="alert-card'+(isShaken?' alert-shaken':'')+(canEdit && variant==='B'?' is-editable':'')+'" data-iid="'+escapeHtml(item.id||'')+'"'+(tcol?' style="--tc:'+tcol+'"':'')+editAttr+'>'+
-    '<div class="alert-card-head"><span class="name">'+escapeHtml(item.label||'')+'</span>'+badge+editBtn+'</div>'+
+    '<div class="alert-card-head"><span class="name">'+escapeHtml(item.label||'')+'</span>'+badge+'</div>'+
     remainHtml+
     '<div class="alert-card-sub"><div class="alert-info">'+alertKeyInfoHtml(a)+'</div></div>'+
     '<div class="alert-card-foot">'+
