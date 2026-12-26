@@ -30,7 +30,7 @@
 })();
 </script>
 
-<title>CarLog beta 0.9.70</title>
+<title>CarLog beta 0.9.71</title>
 <style>
 :root{
   --asphalt:#0c0e11;
@@ -86,7 +86,7 @@ h1,h2,h3{margin:0;font-family:var(--font-display);font-weight:700;}
 .mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums;}
 .kpi .val,.stat-line .v,.rank-row .km,.rank-row .kml,.rank-row .lit,.alert-item .adetail,.alert-item .meta,.bar-row .amt,.hist-item .kml,.hist-item .d,.hist-item .a,.int-row input,.home-banner .banner-odo{font-variant-numeric:tabular-nums;}
 .topbar{position:sticky;top:0;z-index:30;background:var(--topbar-bg);
-  border-bottom:3px solid color-mix(in srgb, var(--screen) 72%, var(--line));padding:8px 12px 8px;display:flex;align-items:center;gap:6px;}
+  border-bottom:3px solid color-mix(in srgb, var(--screen) 72%, var(--line));padding:4px 12px 4px;display:flex;align-items:center;gap:6px;}
 .topbar .brand{flex:0 0 auto;flex-shrink:0;min-width:auto;}
 .topbar .eyebrow{font-family:var(--font-mono);font-size:9px;font-weight:700;letter-spacing:.08em;color:var(--screen);text-transform:none;}
 .beta-badge{display:inline-block;margin-left:6px;vertical-align:middle;font-family:var(--font-mono);font-size:9px;font-weight:800;letter-spacing:.12em;color:var(--screen);border:1.5px solid color-mix(in srgb, var(--screen) 55%, transparent);background:color-mix(in srgb, var(--screen) 14%, transparent);border-radius:4px;padding:1px 5px;position:relative;top:-2px;text-transform:uppercase;}
@@ -2739,13 +2739,14 @@ html[data-theme] #page-input input[type=number]{min-height:42px;padding:6px 12px
 /* 0.9.68 入力画面をメモまで1画面に収める（日付・カテゴリは縦並び、ボックスの高さを40pxにそろえる） */
 html[data-theme] #page-input h2{margin-bottom:0;}
 html[data-theme] #page-input label.f{font-size:16px;line-height:1.15;margin:5px 0 2px;}
-html[data-theme] #page-input input[type=date]#fDate{width:15.5em;max-width:100%;display:inline-block;-webkit-appearance:none;appearance:none;height:40px;min-height:40px;padding:0 12px;line-height:1.2;font-size:16px;text-align:center;box-sizing:border-box;}
-html[data-theme] #page-input input[type=date]#fDate::-webkit-date-and-time-value{text-align:center;min-height:1.2em;margin:0;}
+html[data-theme] #page-input input[type=date]#fDate{display:block;width:100%;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;height:auto;min-height:40px;padding:8px 12px;line-height:20px;font-size:18px;text-align:left;box-sizing:border-box;}
+html[data-theme] #page-input input[type=date]#fDate::-webkit-date-and-time-value{text-align:left;min-height:20px;line-height:20px;margin:0;padding:0;}
+html[data-theme] #page-input input[type=date]#fDate::-webkit-datetime-edit{padding:0;line-height:20px;}
 html[data-theme] #page-input input[type=number]{min-height:40px;padding:4px 12px;line-height:1.25;font-size:18px;}
 html[data-theme] #page-input .cat-select{min-height:50px;height:50px;padding:4px 12px;gap:8px;margin:0;font-size:16px;font-weight:700;}
 html[data-theme] #page-input .cat-select .icn{width:22px;height:22px;}
 html[data-theme] #page-input .cat-select .icn svg{width:20px;height:20px;}
-html[data-theme] #page-input select#fSub{min-height:40px;height:40px;padding:4px 36px 4px 12px;font-size:16px;font-weight:700;}
+html[data-theme] #page-input select#fSub{min-height:50px;height:50px;padding:4px 36px 4px 12px;font-size:16px;font-weight:700;}
 html[data-theme] #page-input .sub-select-wrap{margin:0 0 2px;}
 html[data-theme] #page-input .check{margin-top:4px;}
 html[data-theme] #page-input .grade-row{display:flex;align-items:center;gap:10px;margin-top:4px;}
@@ -2754,7 +2755,7 @@ html[data-theme] #page-input .grade-row .grade-chips{flex:1;margin:0;flex-wrap:n
 html[data-theme] #page-input .grade-chips button{min-height:36px;padding:4px 4px;border-radius:10px;}
 html[data-theme] #page-input textarea{min-height:40px;height:40px;padding:6px 10px;}
 /* 内訳（メンテ・修理）: 検索ボックス＋たためるグループ */
-.sub-multi .sub-search{display:block;width:100%;min-height:40px;margin:2px 0 6px;padding:4px 12px;font-size:16px;box-sizing:border-box;border-radius:10px;border:2px solid var(--input-line);background:var(--input-bg);color:var(--input-fg);}
+.sub-multi .sub-search{display:block;width:100%;min-height:50px;height:50px;margin:2px 0 6px;padding:4px 12px;font-size:16px;box-sizing:border-box;border-radius:10px;border:2px solid var(--input-line);background:var(--input-bg);color:var(--input-fg);}
 .sub-multi .sub-selected{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px;}
 .sub-multi .sub-selected:empty{display:none;}
 .sub-multi .sel-chip{min-height:32px;padding:4px 10px;font-size:13px;font-weight:700;border-radius:999px;color:var(--amber);border:1.5px solid var(--amber);background:color-mix(in srgb,var(--amber) 16%,transparent);}
@@ -2775,14 +2776,13 @@ html[data-theme] #page-input textarea{min-height:40px;height:40px;padding:6px 10
 .input-notes[hidden]{display:none;}
 .input-notes .notes-title{font-size:12px;font-weight:800;letter-spacing:.08em;opacity:.75;margin:0 0 6px;}
 .input-notes .help{margin:0 0 8px;}
+html .topbar #verTag{text-transform:none;letter-spacing:.04em;font-size:11px;padding:1px 6px;}
 </style>
 </head>
 <body data-tab="home">
 <header class="topbar">
   <div class="brand">
-    <div class="eyebrow"><span id="verTag">beta 0.9.70</span></div>
-    <h1><span class="brand-logo">CarLog</span> <span class="beta-badge">BETA</span></h1>
-    <div class="tagline">愛車の維持費・メンテ記録</div>
+    <h1><span class="brand-logo">CarLog</span> <span class="beta-badge" id="verTag">v0.9.71</span></h1>
   </div>
   <div class="veh-title-wrap" id="vehicleTitleWrap" hidden>
     <span class="veh-title" id="vehicleTitle" aria-hidden="true"></span>
