@@ -30,7 +30,7 @@
 })();
 </script>
 
-<title>CarLog beta 0.9.76</title>
+<title>CarLog beta 0.9.77</title>
 <style>
 :root{
   --asphalt:#0c0e11;
@@ -2778,12 +2778,12 @@ html[data-theme] #page-input textarea{min-height:40px;height:40px;padding:6px 10
 .input-notes .help{margin:0 0 8px;}
 html .topbar #verTag{text-transform:none;letter-spacing:.04em;font-size:11px;padding:1px 6px;}
 
-/* 0.9.76 点検の編集ボタンを押しやすい横長ボタンに */
+/* 0.9.77 点検の編集ボタンを押しやすい横長ボタンに */
 html .alert-card-head .alert-edit{box-sizing:border-box;width:auto;height:28px;min-width:0;min-height:0;margin:0 0 0 6px;padding:0 10px 0 8px;gap:4px;font-size:12px;font-weight:700;letter-spacing:.04em;line-height:1;border-radius:999px;white-space:nowrap;}
 html .alert-card-head .alert-edit svg{width:13px;height:13px;}
 html .alert-card-head .alert-edit::before{left:-6px;right:-6px;top:-8px;bottom:-8px;width:auto;height:auto;transform:none;}
 @media (max-width:360px){html .alert-card-head .alert-edit{height:26px;padding:0 8px 0 6px;font-size:11px;margin-left:4px;}}
-/* 0.9.76 CarLog のロゴをテーマごとに少しだけおしゃれに（Car＝本文色、Log＝テーマのアクセント色） */
+/* 0.9.77 CarLog のロゴをテーマごとに少しだけおしゃれに（Car＝本文色、Log＝テーマのアクセント色） */
 .topbar h1 .brand-logo{position:relative;display:inline-block;font-weight:800;letter-spacing:.05em;line-height:1.1;}
 .topbar h1 .bl-log{color:var(--screen);}
 html[data-theme="industrial"] .topbar h1 .brand-logo{letter-spacing:.09em;padding-bottom:3px;}
@@ -2815,7 +2815,7 @@ html .alert-card .alert-card-actions .alert-edit{border:1px solid color-mix(in s
 <body data-tab="home">
 <header class="topbar">
   <div class="brand">
-    <h1><span class="brand-logo"><span class="bl-car">Car</span><span class="bl-log">Log</span></span> <span class="beta-badge" id="verTag">v0.9.76</span></h1>
+    <h1><span class="brand-logo"><span class="bl-car">Car</span><span class="bl-log">Log</span></span> <span class="beta-badge" id="verTag">v0.9.77</span></h1>
   </div>
   <div class="veh-title-wrap" id="vehicleTitleWrap" hidden>
     <span class="veh-title" id="vehicleTitle" aria-hidden="true"></span>
@@ -3000,6 +3000,7 @@ function loadState(){
   ensureCurrentVehicle();
   migrateMergedCategories();
   migrateShakenFields();
+  persistSettings();
 }
 function ensureCurrentVehicle(){
   if(!state.vehicles.length){
@@ -3107,7 +3108,59 @@ function applyShortcutIconSize(size, persist){
   return size;
 }
 function shortcutIconSize(){ return defaultShortcutIconSize(); }
-function persistSettings(){ saveJson(KEYS.settings, state.settings); }
+/* 0.9.77 見た目・ホーム配置などの設定をシートで引き継ぐ（費目シートの 'cfg:app' 行に保存。Code.gs は変更なし） */
+const CFG_KEYS = ['theme','shortcuts','shortcutSizes','shortcutIconSize','iconStyle','hiddenCategories'];
+function cfgSnapshot(){
+  const o = {};
+  CFG_KEYS.forEach(function(k){ if(state.settings && state.settings[k] !== undefined) o[k] = state.settings[k]; });
+  return o;
+}
+function cfgIsDefault(){
+  const st = state.settings || {};
+  return !st.shortcuts && !(st.hiddenCategories && st.hiddenCategories.length) &&
+    (!st.theme || st.theme === normalizeTheme(null)) &&
+    (!st.iconStyle || st.iconStyle === 'line') && (!st.shortcutIconSize || st.shortcutIconSize === 'm') &&
+    !(st.shortcutSizes && Object.keys(st.shortcutSizes).length);
+}
+function persistSettings(){
+  try{
+    const sig = JSON.stringify(cfgSnapshot());
+    if(state.settings.cfgSig === undefined){
+      state.settings.cfgSig = sig;
+      state.settings.cfgAt = cfgIsDefault() ? '' : new Date().toISOString();
+    } else if(state.settings.cfgSig !== sig){
+      state.settings.cfgSig = sig;
+      state.settings.cfgAt = new Date().toISOString();
+    }
+  }catch(e){}
+  saveJson(KEYS.settings, state.settings);
+}
+function cfgRowForSync(){
+  const at = state.settings && state.settings.cfgAt;
+  if(!at) return null;
+  return { id:'cfg:app', name:'cfg1:'+encodeURIComponent(JSON.stringify(cfgSnapshot())), icon:'', color:'', subs:[], deleted:false, updatedAt: at };
+}
+function cfgFromRow(row){
+  try{
+    const n = String(row && row.name || '');
+    if(n.indexOf('cfg1:') !== 0) return null;
+    const o = JSON.parse(decodeURIComponent(n.slice(5)));
+    return (o && typeof o === 'object' && !Array.isArray(o)) ? o : null;
+  }catch(e){ return null; }
+}
+function applyCfgRow(row){
+  const o = cfgFromRow(row);
+  if(!o) return;
+  const rt = Date.parse(row.updatedAt||'')||0;
+  const lt = Date.parse(state.settings.cfgAt||'')||0;
+  if(rt <= lt) return;
+  CFG_KEYS.forEach(function(k){ if(o[k] !== undefined) state.settings[k] = o[k]; });
+  state.settings.theme = normalizeTheme(state.settings.theme);
+  state.settings.cfgSig = JSON.stringify(cfgSnapshot());
+  state.settings.cfgAt = row.updatedAt;
+  saveJson(KEYS.settings, state.settings);
+  applyTheme(state.settings.theme, false);
+}
 function persistCategories(){ saveJson(KEYS.categories, state.customCats); }
 function persistLooks(){ saveJson(KEYS.looks, state.builtinLooks); }
 
@@ -3914,6 +3967,7 @@ function categoriesForSync(){
     list.push({ id:'bi:'+key, name:key, icon:'', color:'', style:'', opacity:null, size:'', subs:[tok], deleted:false, updatedAt: u || new Date().toISOString() });
   });
   list.forEach(function(r){ delete r.updatedAtLook; });
+  const cfgRow = cfgRowForSync(); if(cfgRow) list.push(cfgRow);
   if(!looks._default){
     list.push({ id:'bi:_default', name:'_default', icon:'', color:'', style: globalIconStyle(), size:'', deleted:false, updatedAt: new Date().toISOString() });
   }
@@ -7938,10 +7992,14 @@ function queueImportedRecords(recs){
     else markPending(r.id, r.updatedAt);
   });
 }
+function dropAutoVehicleSameName(rv){
+  state.vehicles = state.vehicles.filter(function(v){ return !(v.autoCsv && v.id!==rv.id && v.name===rv.name); });
+}
 function mergeBackupVehicles(list){
   if(!Array.isArray(list)) return;
   list.forEach(function(rv){
     if(!rv||!rv.id) return;
+    dropAutoVehicleSameName(rv);
     const i = state.vehicles.findIndex(function(v){ return v.id===rv.id; });
     if(i<0) state.vehicles.push(rv);
     else if((Date.parse(rv.updatedAt||'')||0) >= (Date.parse(state.vehicles[i].updatedAt||'')||0)) state.vehicles[i]=Object.assign({}, state.vehicles[i], rv);
@@ -8143,6 +8201,10 @@ async function restoreFromSheet(){
       intervals: Array.isArray(data.intervals) ? data.intervals : [],
       categories: Array.isArray(data.categories) ? data.categories : []
     };
+    const cfgRow = backup.categories.filter(function(c){ return c && c.id==='cfg:app'; })[0];
+    backup.categories = backup.categories.filter(function(c){ return !(c && c.id==='cfg:app'); });
+    const cfgObj = cfgRow ? cfgFromRow(cfgRow) : null;
+    if(cfgObj){ backup.settings = cfgObj; }
     const v = validateBackup(backup);
     if(!v.ok){ toast(v.error || '形式が正しくありません'); return; }
     setPendingRestore(backup, 'sheet');
@@ -8233,10 +8295,29 @@ function importCsvText(text){
     } else { state.records.push(rec); n++; }
     markPending(rec.id, rec.updatedAt);
   }
+  const made = ensureVehiclesForRecords();
   persistRecords();
   updateSyncBtn();
   renderAll();
   return n;
+}
+function ensureVehiclesForRecords(){
+  let made = 0;
+  const names = {};
+  state.records.forEach(function(r){ if(r && !r.deleted && r.vehicle) names[r.vehicle] = 1; });
+  Object.keys(names).forEach(function(nm){
+    const has = state.vehicles.some(function(v){ return v.name===nm || v.id===nm; });
+    if(has) return;
+    state.vehicles.push(Object.assign({}, DEFAULT_VEHICLE, { id: newId('v'), name: nm, registeredYm:'', weightKg:null, displacementCc:null, autoCsv:true, updatedAt: new Date().toISOString() }));
+    made++;
+  });
+  if(made){
+    persistVehicles();
+    ensureCurrentVehicle();
+    persistSettings();
+    fillVehicleSelect();
+  }
+  return made;
 }
 function importCsvFile(file){
   const reader = new FileReader();
@@ -8337,11 +8418,12 @@ async function syncAll(manual){
         persistPending();
       }
     }
-    if(state.vehicles.length){
+    const vehiclesToPush = state.vehicles.filter(function(v){ return !v.autoCsv; });
+    if(vehiclesToPush.length){
       await gasFetch(url, {
         method:'POST',
         headers:{ 'Content-Type':'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action:'save_vehicles', vehicles: state.vehicles })
+        body: JSON.stringify({ action:'save_vehicles', vehicles: vehiclesToPush })
       });
     }
     if(state.intervals.length){
@@ -8364,6 +8446,10 @@ async function syncAll(manual){
     const data = await getRes.json();
     if(data && data.status==='ok' && Array.isArray(data.entries)){
       mergeRemote(data.entries, data.vehicles, data.intervals, data.categories);
+      // CSVで自動作成した車は、シートに同名の車がなければ次回から通常の車として同期する
+      let promoted = false;
+      state.vehicles.forEach(function(v){ if(v.autoCsv){ delete v.autoCsv; promoted = true; } });
+      if(promoted) persistVehicles();
     }
     stampBackup();
     lastSyncError = false;
@@ -8540,6 +8626,7 @@ function mergeRemote(entries, vehicles, intervals, categories){
   if(Array.isArray(vehicles) && vehicles.length){
     vehicles.forEach(function(rv){
       if(!rv||!rv.id) return;
+      dropAutoVehicleSameName(rv);
       const i = state.vehicles.findIndex(function(v){ return v.id===rv.id; });
       if(i<0) state.vehicles.push(rv);
       else if((Date.parse(rv.updatedAt||'')||0) >= (Date.parse(state.vehicles[i].updatedAt||'')||0)) state.vehicles[i]=Object.assign({}, state.vehicles[i], rv);
@@ -8562,6 +8649,7 @@ function mergeRemote(entries, vehicles, intervals, categories){
   if(Array.isArray(categories) && categories.length){
     categories.forEach(function(rc){
       if(!rc||!rc.id) return;
+      if(rc.id==='cfg:app'){ applyCfgRow(rc); return; }
       if(String(rc.id).indexOf('bi:')===0){
         applyBuiltinLookFromRow(rc);
         return;
