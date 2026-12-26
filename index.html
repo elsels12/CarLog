@@ -30,7 +30,7 @@
 })();
 </script>
 
-<title>CarLog beta 0.9.68</title>
+<title>CarLog beta 0.9.70</title>
 <style>
 :root{
   --asphalt:#0c0e11;
@@ -2729,7 +2729,7 @@ html[data-theme] #recentCard h2 .hint button.more-link,html #recentCard h2 .hint
 
 /* 0.9.66 入力欄の余白を適正に・複数選択の内訳をツリー表示に */
 html[data-theme] #page-input input[type=number]{min-height:42px;padding:6px 12px;line-height:1.25;font-size:18px;}
-.hist-item .subtree{list-style:none;margin:3px 0 3px 4px;padding:0;}
+.hist-item .subtree{list-style:none;margin:3px 0 3px 20px;padding:0;}
 .hist-item .subtree li{position:relative;padding:3px 0 3px 20px;font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .hist-item .subtree li::before{content:"";position:absolute;left:0;top:0;bottom:0;border-left:2px solid color-mix(in srgb,var(--amber) 55%,transparent);}
 .hist-item .subtree li:first-child::before{top:-7px;}
@@ -2739,9 +2739,10 @@ html[data-theme] #page-input input[type=number]{min-height:42px;padding:6px 12px
 /* 0.9.68 入力画面をメモまで1画面に収める（日付・カテゴリは縦並び、ボックスの高さを40pxにそろえる） */
 html[data-theme] #page-input h2{margin-bottom:0;}
 html[data-theme] #page-input label.f{font-size:16px;line-height:1.15;margin:5px 0 2px;}
-html[data-theme] #page-input input[type=date]#fDate{width:100%;max-width:100%;display:block;min-height:40px;height:40px;padding:4px 12px;font-size:16px;box-sizing:border-box;}
+html[data-theme] #page-input input[type=date]#fDate{width:15.5em;max-width:100%;display:inline-block;-webkit-appearance:none;appearance:none;height:40px;min-height:40px;padding:0 12px;line-height:1.2;font-size:16px;text-align:center;box-sizing:border-box;}
+html[data-theme] #page-input input[type=date]#fDate::-webkit-date-and-time-value{text-align:center;min-height:1.2em;margin:0;}
 html[data-theme] #page-input input[type=number]{min-height:40px;padding:4px 12px;line-height:1.25;font-size:18px;}
-html[data-theme] #page-input .cat-select{min-height:40px;height:40px;padding:4px 12px;gap:8px;margin:0;font-size:16px;font-weight:700;}
+html[data-theme] #page-input .cat-select{min-height:50px;height:50px;padding:4px 12px;gap:8px;margin:0;font-size:16px;font-weight:700;}
 html[data-theme] #page-input .cat-select .icn{width:22px;height:22px;}
 html[data-theme] #page-input .cat-select .icn svg{width:20px;height:20px;}
 html[data-theme] #page-input select#fSub{min-height:40px;height:40px;padding:4px 36px 4px 12px;font-size:16px;font-weight:700;}
@@ -2779,7 +2780,7 @@ html[data-theme] #page-input textarea{min-height:40px;height:40px;padding:6px 10
 <body data-tab="home">
 <header class="topbar">
   <div class="brand">
-    <div class="eyebrow"><span id="verTag">beta 0.9.68</span></div>
+    <div class="eyebrow"><span id="verTag">beta 0.9.70</span></div>
     <h1><span class="brand-logo">CarLog</span> <span class="beta-badge">BETA</span></h1>
     <div class="tagline">愛車の維持費・メンテ記録</div>
   </div>
