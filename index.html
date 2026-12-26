@@ -30,7 +30,7 @@
 })();
 </script>
 
-<title>CarLog beta 0.9.71</title>
+<title>CarLog beta 0.9.72</title>
 <style>
 :root{
   --asphalt:#0c0e11;
@@ -2777,12 +2777,37 @@ html[data-theme] #page-input textarea{min-height:40px;height:40px;padding:6px 10
 .input-notes .notes-title{font-size:12px;font-weight:800;letter-spacing:.08em;opacity:.75;margin:0 0 6px;}
 .input-notes .help{margin:0 0 8px;}
 html .topbar #verTag{text-transform:none;letter-spacing:.04em;font-size:11px;padding:1px 6px;}
+
+/* 0.9.72 点検の編集ボタンを押しやすい横長ボタンに */
+html .alert-card-head .alert-edit{box-sizing:border-box;width:auto;height:28px;min-width:0;min-height:0;margin:0 0 0 6px;padding:0 10px 0 8px;gap:4px;font-size:12px;font-weight:700;letter-spacing:.04em;line-height:1;border-radius:999px;white-space:nowrap;}
+html .alert-card-head .alert-edit svg{width:13px;height:13px;}
+html .alert-card-head .alert-edit::before{left:-6px;right:-6px;top:-8px;bottom:-8px;width:auto;height:auto;transform:none;}
+@media (max-width:360px){html .alert-card-head .alert-edit{height:26px;padding:0 8px 0 6px;font-size:11px;margin-left:4px;}}
+/* 0.9.72 CarLog のロゴをテーマごとに少しだけおしゃれに（Car＝本文色、Log＝テーマのアクセント色） */
+.topbar h1 .brand-logo{position:relative;display:inline-block;font-weight:800;letter-spacing:.05em;line-height:1.1;}
+.topbar h1 .bl-log{color:var(--screen);}
+html[data-theme="industrial"] .topbar h1 .brand-logo{letter-spacing:.09em;padding-bottom:3px;}
+html[data-theme="industrial"] .topbar h1 .brand-logo::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;background:repeating-linear-gradient(135deg,var(--screen) 0 5px,transparent 5px 10px);opacity:.9;}
+html[data-theme="mecha"] .topbar h1 .brand-logo{transform:skewX(-8deg);letter-spacing:.07em;padding-bottom:3px;}
+html[data-theme="mecha"] .topbar h1 .brand-logo::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;background:linear-gradient(90deg,#1f58b4 0 40%,#c9302a 40% 70%,#e3a600 70% 100%);}
+html[data-theme="sf"] .topbar h1 .brand-logo{text-transform:uppercase;letter-spacing:.2em;font-weight:700;font-size:.9em;text-shadow:0 0 8px color-mix(in srgb,var(--screen) 55%,transparent);}
+html[data-theme="sf"] .topbar h1 .bl-log{text-shadow:0 0 10px color-mix(in srgb,var(--screen) 70%,transparent);}
+html[data-theme="neon"] .topbar h1 .bl-log{text-shadow:0 0 3px #fff,0 0 10px var(--screen),0 0 20px color-mix(in srgb,var(--screen) 70%,transparent);}
+html[data-theme="glass"] .topbar h1 .brand-logo,html[data-theme="glass-light"] .topbar h1 .brand-logo{background:linear-gradient(100deg,var(--paper) 0%,var(--paper) 35%,var(--screen) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:.07em;}
+html[data-theme="glass"] .topbar h1 .brand-logo .bl-car,html[data-theme="glass"] .topbar h1 .brand-logo .bl-log,html[data-theme="glass-light"] .topbar h1 .brand-logo .bl-car,html[data-theme="glass-light"] .topbar h1 .brand-logo .bl-log{color:transparent;-webkit-text-fill-color:transparent;}
+html[data-theme="neumo"] .topbar h1 .brand-logo{letter-spacing:.07em;text-shadow:1px 1px 1px rgba(255,255,255,.9),-1px -1px 1px rgba(160,170,185,.55);}
+html[data-theme="neumo-dark"] .topbar h1 .brand-logo{letter-spacing:.07em;text-shadow:1px 1px 2px rgba(0,0,0,.65),-1px -1px 1px rgba(255,255,255,.08);}
+html[data-theme="hygge"] .topbar h1 .brand-logo{letter-spacing:.08em;text-decoration:underline wavy color-mix(in srgb,var(--screen) 70%,transparent) 1.5px;text-underline-offset:5px;}
+html:is([data-theme="marchen"],[data-theme="pastel"],[data-theme="flower"]) .topbar h1 .brand-logo{letter-spacing:.09em;}
+html[data-theme="marchen"] .topbar h1 .brand-logo::after{content:"✦";font-size:.5em;margin-left:3px;vertical-align:super;color:var(--screen);}
+html[data-theme="pastel"] .topbar h1 .brand-logo::after{content:"♡";font-size:.55em;margin-left:3px;vertical-align:super;color:var(--screen);}
+html[data-theme="flower"] .topbar h1 .brand-logo::after{content:"✿";font-size:.55em;margin-left:3px;vertical-align:super;color:var(--screen);}
 </style>
 </head>
 <body data-tab="home">
 <header class="topbar">
   <div class="brand">
-    <h1><span class="brand-logo">CarLog</span> <span class="beta-badge" id="verTag">v0.9.71</span></h1>
+    <h1><span class="brand-logo"><span class="bl-car">Car</span><span class="bl-log">Log</span></span> <span class="beta-badge" id="verTag">v0.9.72</span></h1>
   </div>
   <div class="veh-title-wrap" id="vehicleTitleWrap" hidden>
     <span class="veh-title" id="vehicleTitle" aria-hidden="true"></span>
@@ -5912,7 +5937,7 @@ function alertCardHtml(a, opts){
   }
   if(canRec) actions.push('<button type="button" class="alert-action" data-rec-int="'+escapeHtml(item.id)+'">完了</button>');
   if(canEdit && variant==='B') actions.push('<span class="alert-chevron" aria-hidden="true">'+ICO_CHEVRON+'</span>');
-  const editBtn = (canEdit && variant==='A') ? '<button type="button" class="alert-edit" data-edit-int="'+escapeHtml(item.id)+'" aria-label="編集">'+ICO_PENCIL+'</button>' : '';
+  const editBtn = (canEdit && variant==='A') ? '<button type="button" class="alert-edit" data-edit-int="'+escapeHtml(item.id)+'" aria-label="編集">'+ICO_PENCIL+'<span class="ae-t">編集</span></button>' : '';
   const editAttr = (canEdit && variant==='B') ? ' data-edit-int="'+escapeHtml(item.id)+'"' : '';
   return '<div class="alert-card'+(isShaken?' alert-shaken':'')+(canEdit && variant==='B'?' is-editable':'')+'" data-iid="'+escapeHtml(item.id||'')+'"'+(tcol?' style="--tc:'+tcol+'"':'')+editAttr+'>'+
     '<div class="alert-card-head"><span class="name">'+escapeHtml(item.label||'')+'</span>'+badge+editBtn+'</div>'+
