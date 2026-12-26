@@ -30,7 +30,7 @@
 })();
 </script>
 
-<title>CarLog beta 0.9.67</title>
+<title>CarLog beta 0.9.68</title>
 <style>
 :root{
   --asphalt:#0c0e11;
@@ -2736,21 +2736,40 @@ html[data-theme] #page-input input[type=number]{min-height:42px;padding:6px 12px
 .hist-item .subtree li:last-child::before{bottom:50%;}
 .hist-item .subtree li::after{content:"";position:absolute;left:0;top:50%;width:14px;border-top:2px solid color-mix(in srgb,var(--amber) 55%,transparent);}
 
-/* 0.9.67 入力画面をメモまで1画面に収める */
-html[data-theme] #page-input h2{margin-bottom:2px;}
-html[data-theme] #page-input label.f{margin:6px 0 3px;}
-html[data-theme] #page-input .dc-row{gap:10px;}
-html[data-theme] #page-input .dc-row input[type=date]#fDate{width:100%;max-width:100%;display:block;min-height:42px;padding:6px 10px;font-size:16px;box-sizing:border-box;}
-html[data-theme] #page-input .cat-select{min-height:42px;padding:6px 10px;gap:6px;margin:0;font-size:15px;}
+/* 0.9.68 入力画面をメモまで1画面に収める（日付・カテゴリは縦並び、ボックスの高さを40pxにそろえる） */
+html[data-theme] #page-input h2{margin-bottom:0;}
+html[data-theme] #page-input label.f{font-size:16px;line-height:1.15;margin:5px 0 2px;}
+html[data-theme] #page-input input[type=date]#fDate{width:100%;max-width:100%;display:block;min-height:40px;height:40px;padding:4px 12px;font-size:16px;box-sizing:border-box;}
+html[data-theme] #page-input input[type=number]{min-height:40px;padding:4px 12px;line-height:1.25;font-size:18px;}
+html[data-theme] #page-input .cat-select{min-height:40px;height:40px;padding:4px 12px;gap:8px;margin:0;font-size:16px;font-weight:700;}
 html[data-theme] #page-input .cat-select .icn{width:22px;height:22px;}
 html[data-theme] #page-input .cat-select .icn svg{width:20px;height:20px;}
-html[data-theme] #page-input .sub-select-wrap{margin:0 0 4px;}
-html[data-theme] #page-input .check{margin-top:6px;}
-html[data-theme] #page-input .grade-row{display:flex;align-items:center;gap:10px;margin-top:6px;}
+html[data-theme] #page-input select#fSub{min-height:40px;height:40px;padding:4px 36px 4px 12px;font-size:16px;font-weight:700;}
+html[data-theme] #page-input .sub-select-wrap{margin:0 0 2px;}
+html[data-theme] #page-input .check{margin-top:4px;}
+html[data-theme] #page-input .grade-row{display:flex;align-items:center;gap:10px;margin-top:4px;}
 html[data-theme] #page-input .grade-row label.f{margin:0;flex:0 0 auto;}
 html[data-theme] #page-input .grade-row .grade-chips{flex:1;margin:0;flex-wrap:nowrap;}
-html[data-theme] #page-input .grade-chips button{min-height:38px;padding:6px 4px;border-radius:10px;}
-html[data-theme] #page-input textarea{min-height:44px;height:44px;padding:8px 10px;}
+html[data-theme] #page-input .grade-chips button{min-height:36px;padding:4px 4px;border-radius:10px;}
+html[data-theme] #page-input textarea{min-height:40px;height:40px;padding:6px 10px;}
+/* 内訳（メンテ・修理）: 検索ボックス＋たためるグループ */
+.sub-multi .sub-search{display:block;width:100%;min-height:40px;margin:2px 0 6px;padding:4px 12px;font-size:16px;box-sizing:border-box;border-radius:10px;border:2px solid var(--input-line);background:var(--input-bg);color:var(--input-fg);}
+.sub-multi .sub-selected{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px;}
+.sub-multi .sub-selected:empty{display:none;}
+.sub-multi .sel-chip{min-height:32px;padding:4px 10px;font-size:13px;font-weight:700;border-radius:999px;color:var(--amber);border:1.5px solid var(--amber);background:color-mix(in srgb,var(--amber) 16%,transparent);}
+.sub-multi .sel-chip::after{content:" ×";opacity:.8;}
+.sub-multi .sg-group{margin:0 0 6px;border-radius:12px;border:1.5px solid color-mix(in srgb,currentColor 20%,transparent);background:color-mix(in srgb,currentColor 5%,transparent);overflow:hidden;}
+.sub-multi .sg-group[hidden]{display:none;}
+.sub-multi .sg-head{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:6px 12px;background:transparent;border:0;color:inherit;font-size:15px;font-weight:800;text-align:left;cursor:pointer;}
+.sub-multi .sg-name{flex:1;min-width:0;}
+.sub-multi .sg-count{font-size:12px;font-weight:800;color:var(--amber);}
+.sub-multi .sg-chev{display:inline-block;font-size:20px;line-height:1;opacity:.7;transition:transform .15s;}
+.sub-multi .sg-group.open .sg-chev{transform:rotate(90deg);}
+.sub-multi .sg-chips{padding:0 8px 8px;}
+.sub-multi .sg-chips[hidden]{display:none;}
+.sub-multi .sg-chips button[hidden]{display:none;}
+.sub-multi .sg-empty{padding:10px 4px;font-size:14px;opacity:.7;}
+.sub-multi .sg-empty[hidden]{display:none;}
 .input-notes{margin:10px 12px 0;padding:12px 14px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:color-mix(in srgb,currentColor 5%,transparent);}
 .input-notes[hidden]{display:none;}
 .input-notes .notes-title{font-size:12px;font-weight:800;letter-spacing:.08em;opacity:.75;margin:0 0 6px;}
@@ -2760,7 +2779,7 @@ html[data-theme] #page-input textarea{min-height:44px;height:44px;padding:8px 10
 <body data-tab="home">
 <header class="topbar">
   <div class="brand">
-    <div class="eyebrow"><span id="verTag">beta 0.9.67</span></div>
+    <div class="eyebrow"><span id="verTag">beta 0.9.68</span></div>
     <h1><span class="brand-logo">CarLog</span> <span class="beta-badge">BETA</span></h1>
     <div class="tagline">愛車の維持費・メンテ記録</div>
   </div>
@@ -6070,10 +6089,9 @@ function renderInput(){
   document.getElementById('page-input').innerHTML =
     '<div class="card tint tint-input">'+
     '<h2>'+(rec?'記録を編集':'新規入力')+(rec?' <span class="hint">ID '+escapeHtml(rec.id)+'</span>':'')+'</h2>'+
-    '<div class="grid2 dc-row">'+
-      '<div><label class="f">日付</label><input type="date" id="fDate" value="'+escapeHtml(date)+'"></div>'+
-      '<div><label class="f">カテゴリ</label><button type="button" class="cat-select" id="catSelect" aria-haspopup="dialog" aria-expanded="false"></button></div>'+
-    '</div>'+
+    '<label class="f">日付</label><input type="date" id="fDate" value="'+escapeHtml(date)+'">'+
+    '<label class="f">カテゴリ</label>'+
+    '<button type="button" class="cat-select" id="catSelect" aria-haspopup="dialog" aria-expanded="false"></button>'+
     '<input type="hidden" id="fCat" value="'+escapeHtml(cat)+'">'+
     '<input type="hidden" id="fCatId" value="'+escapeHtml(catId)+'">'+
     '<input type="hidden" id="fMaintId" value="'+escapeHtml((rec&&rec.maintenanceItemId)||(preset&&preset.maintenanceItemId)||'')+'">'+
@@ -6185,7 +6203,7 @@ function updateCatSelect(){
   const btn = document.getElementById('catSelect');
   if(!btn) return;
   const def = selectedCategoryDef();
-  const name = chipDisplayLabel(def) || def.label || def.id || '';
+  const name = def.label || def.id || '';
   btn.innerHTML = '<span class="icn">'+shortcutSvg(categoryIconId(def))+'</span><span class="lbl">'+escapeHtml(name)+'</span><span class="chev" aria-hidden="true">'+ICO_CHEVRON_DOWN+'</span>';
   btn.setAttribute('aria-label', 'カテゴリ '+name);
   btn.setAttribute('aria-expanded', 'false');
@@ -6275,16 +6293,71 @@ function fillSubsMulti(def, subs, selectedList){
     const on = selectedList.indexOf(x)>=0;
     return '<button type="button" class="'+(on?'on':'')+'" data-sub="'+escapeHtml(x)+'" aria-pressed="'+(on?'true':'false')+'">'+escapeHtml(x)+'</button>';
   };
-  box.innerHTML = secs.map(function(g){
-    return '<div class="sg-label">'+escapeHtml(g.label)+'</div><div class="sg-chips">'+g.items.map(chip).join('')+'</div>';
-  }).join('') + '<div class="help">タップで選択／もう一度タップで解除。複数選べます（選んだ項目ぜんぶの点検アラートが更新されます）。</div>';
-  box.onclick = function(e){
-    const b = e.target.closest('button[data-sub]');
-    if(!b) return;
-    const on = !b.classList.contains('on');
-    b.classList.toggle('on', on);
-    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  // 0.9.68 グループは閉じておき、タップで開いて選ぶ。先頭の検索ボックスで部分一致した項目だけを出す
+  box.innerHTML =
+    '<input type="search" id="subSearch" class="sub-search" placeholder="内訳を検索（例: ブレーキ）" autocomplete="off" autocorrect="off" enterkeyhint="done">'+
+    '<div class="sub-selected" id="subSelected"></div>'+
+    secs.map(function(g){
+      return '<div class="sg-group" data-open="0">'+
+        '<button type="button" class="sg-head" aria-expanded="false"><span class="sg-name">'+escapeHtml(g.label)+'</span><span class="sg-count"></span><span class="sg-chev" aria-hidden="true">›</span></button>'+
+        '<div class="sg-chips" hidden>'+g.items.map(chip).join('')+'</div></div>';
+    }).join('')+
+    '<div class="sg-empty" hidden>該当する内訳がありません</div>'+
+    '<div class="help">グループをタップで開いて選びます。検索ボックスに文字を入れると、一致した項目だけ出ます。もう一度タップで解除。複数選べます（選んだ項目ぜんぶの点検アラートが更新されます）。</div>';
+  const search = box.querySelector('#subSearch');
+  const selBar = box.querySelector('#subSelected');
+  const empty = box.querySelector('.sg-empty');
+  const kana = function(t){
+    return String(t||'').normalize('NFKC').toLowerCase().replace(/[ぁ-ゖ]/g, function(c){ return String.fromCharCode(c.charCodeAt(0)+0x60); });
   };
+  const allChips = function(){ return Array.prototype.slice.call(box.querySelectorAll('.sg-chips button')); };
+  function refresh(){
+    const q = kana(search.value.trim());
+    let any = false;
+    Array.prototype.forEach.call(box.querySelectorAll('.sg-group'), function(g){
+      const cb = g.querySelector('.sg-chips'), head = g.querySelector('.sg-head');
+      const btns = Array.prototype.slice.call(cb.querySelectorAll('button'));
+      let hit = 0;
+      btns.forEach(function(b){ const m = !q || kana(b.getAttribute('data-sub')).indexOf(q) >= 0; b.hidden = !m; if(m) hit++; });
+      const open = q ? hit > 0 : g.getAttribute('data-open') === '1';
+      g.hidden = !!q && hit === 0;
+      cb.hidden = !open;
+      g.classList.toggle('open', open);
+      head.setAttribute('aria-expanded', open ? 'true' : 'false');
+      const n = btns.filter(function(b){ return b.classList.contains('on'); }).length;
+      g.querySelector('.sg-count').textContent = n ? n+'件選択' : '';
+      if(hit) any = true;
+    });
+    empty.hidden = !q || any;
+    selBar.innerHTML = allChips().filter(function(b){ return b.classList.contains('on'); }).map(function(b){
+      return '<button type="button" class="sel-chip" data-sub="'+escapeHtml(b.getAttribute('data-sub'))+'">'+escapeHtml(b.getAttribute('data-sub'))+'</button>';
+    }).join('');
+  }
+  box.onclick = function(e){
+    const h = e.target.closest('.sg-head');
+    if(h){
+      if(search.value.trim()) return;
+      const g = h.parentNode;
+      g.setAttribute('data-open', g.getAttribute('data-open') === '1' ? '0' : '1');
+      refresh(); return;
+    }
+    const sc = e.target.closest('.sel-chip');
+    if(sc){
+      const t = allChips().filter(function(b){ return b.getAttribute('data-sub') === sc.getAttribute('data-sub'); })[0];
+      if(t){ t.classList.remove('on'); t.setAttribute('aria-pressed','false'); }
+      refresh(); return;
+    }
+    const b = e.target.closest('.sg-chips button');
+    if(b){
+      const on = !b.classList.contains('on');
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      refresh();
+    }
+  };
+  search.addEventListener('input', refresh);
+  search.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); e.stopPropagation(); search.blur(); } });
+  refresh();
 }
 function fillSubs(cat, selected, customId){
   const def = findCatDef(cat, customId || (document.getElementById('fCatId') && document.getElementById('fCatId').value));
@@ -6789,11 +6862,11 @@ function renderSet(){
     '<div class="card tint tint-vehicle"><h2>車両</h2>'+vehList+
     '<div class="btn-row"><button type="button" class="btn ghost" id="btnAddVeh">車両を追加</button></div></div>'+
     autoPlanCardHtml()+
-    '<div class="card tint tint-cat" id="customCatSet"><h2>カスタム費目</h2>'+
-    '<div class="help">ブレーキパッドやドラレコなど、自分で費目を追加できます。アイコン・色・内訳・点検間隔を設定できます。</div>'+customCatListHtml()+
-    '<div class="btn-row"><button type="button" class="btn ghost" id="btnAddCat">費目を追加</button></div></div>'+
-    '<div class="card tint tint-hide" id="hideCatSet"><h2>組み込み費目の表示</h2>'+
-    '<div class="help">入力の選択肢から外します。記録は消えません。</div>'+hideBuiltinHtml()+
+    '<div class="card tint tint-cat" id="customCatSet"><h2>カテゴリを追加（自作）</h2>'+
+    '<div class="help">入力画面の「カテゴリ」の選択肢に、自分で作ったカテゴリ（例: ドラレコ）を足せます。アイコン・色・内訳・点検間隔を設定できます。</div>'+customCatListHtml()+
+    '<div class="btn-row"><button type="button" class="btn ghost" id="btnAddCat">カテゴリを追加</button></div></div>'+
+    '<div class="card tint tint-hide" id="hideCatSet"><h2>カテゴリの表示／非表示</h2>'+
+    '<div class="help">使わない標準カテゴリを、入力画面の「カテゴリ」の選択肢から外します。記録は消えません。</div>'+hideBuiltinHtml()+
     '</div>'+
     builtinSubsCardHtml()+
     '<div class="card tint tint-shortcut" id="shortcutSet"><h2>ホームのショートカット</h2>'+
@@ -9486,8 +9559,8 @@ let bsCurCat = 'メンテナンス';
 function builtinSubsCardHtml(){
   const cats = C.CATEGORIES.filter(function(c){ return BS_EXCLUDE.indexOf(c.id)<0; });
   if(!cats.some(function(c){ return c.id===bsCurCat; })) bsCurCat = cats[0].id;
-  return '<div class="card tint tint-cat" id="builtinSubSet"><h2>組み込み費目の内訳</h2>'+
-    '<div class="help">メンテナンスやオイルなどの内訳を自分で足せます（入力では「その他」の前に出ます）。使わない組み込みの内訳は隠せます。消しても隠しても記録は消えず、内訳の名前もそのまま残ります。</div>'+
+  return '<div class="card tint tint-cat" id="builtinSubSet"><h2>内訳の追加・非表示</h2>'+
+    '<div class="help">標準カテゴリ（メンテナンス・オイルなど）の「内訳」の選択肢を、自分で足したり隠したりできます（足した内訳は入力画面の「その他」の前に出ます）。使わない組み込みの内訳は隠せます。消しても隠しても記録は消えず、内訳の名前もそのまま残ります。</div>'+
     '<label class="f" for="bsCat">費目</label><select id="bsCat">'+cats.map(function(c){
       const n = bsAdds(c.id).length, h = bsHidden(c.id).length;
       const note = (n||h) ? '（'+[n?('追加'+n):'', h?('非表示'+h):''].filter(Boolean).join('・')+'）' : '';
