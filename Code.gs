@@ -1,5 +1,5 @@
 /**
- * CarLog beta 0.9.48 — Google Apps Script バックエンド
+ * CarLog beta 0.9.81 — Google Apps Script バックエンド
  *
  * スプレッドシート構成:
  *   1枚目「記録」…経費レコード
@@ -7,7 +7,8 @@
  *
  * 安全対策:
  *  - 全セルをテキストとして保存（数式インジェクション防止: 先頭 ' と書式 @）
- *  - LockService で同時書き込みを排他
+ *  - LockService で同時書き込みを排他（一括トランザクション sync_all 対応）
+ *  - 点検間隔は「車両ID + 項目ID」の複合キーで車両ごとに確実に分離・重複自動整理
  *  - 安定ID（空IDの手入力行にも内容ベースのID）
  *  - 削除はゴミ箱へ退避（90日保持）
  *  - doGet は getDisplayValues() を使用
@@ -21,38 +22,55 @@ var TRASH_RETENTION_DAYS = 90;
 
 var RECORD_HEADERS = [
   'ID','車両','日付','カテゴリ','サブカテゴリ','金額','走行距離','メモ',
-  '給油L','単価','満タン','重量税','自賠責','印紙代','整備費','端末ID','更新日時','カテゴリID','油種'
+  '給油L','単価','満タン','重量税','自賠責','印紙代','整備費','端末ID','更新日時','カテゴリID','油種',
+  '車両ID','点検項目ID'
 ];
 var VEHICLE_HEADERS = [
   'ID','名前','排気量cc','燃料','初度登録','車両重量kg','軽自動車','エコカー',
-  '現在距離','次回車検','自賠責月数','更新日時'
+  '現在距離','次回車検','自賠責月数','更新日時',
+  '新車','初回車検','車検期限','車検予約済','車検予約日','前回油種'
 ];
 var INTERVAL_HEADERS = ['ID','車両ID','名称','カテゴリ','サブカテゴリ','間隔km','間隔月','更新日時','削除','前回日付','前回km'];
 var CATEGORY_HEADERS = ['ID','名前','アイコン','色','サブカテゴリ','点検km','点検月','削除','更新日時','スタイル','サイズ'];
+var BUILTIN_INTERVAL_IDS = {
+  engine_oil: 1, oil_filter: 1, mission_oil: 1, diff_oil: 1,
+  spark_plug: 1, air_filter: 1, brake_fluid: 1, coolant: 1
+};
 
 function getSs_() {
   return SpreadsheetApp.getActiveSpreadsheet();
 }
 
+function ensureHeaders_(sh, headers) {
+  var lastCol = Math.max(sh.getLastColumn(), 1);
+  var cur = sh.getRange(1, 1, 1, Math.max(lastCol, headers.length)).getDisplayValues()[0];
+  var need = false;
+  for (var i = 0; i < headers.length; i++) {
+    if (String(cur[i] || '').trim() !== headers[i]) { need = true; break; }
+  }
+  if (need) {
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+    sh.getRange(1, 1, sh.getMaxRows(), headers.length).setNumberFormat('@');
+  }
+  return sh;
+}
+
 function getOrCreateSheet_(name, headers) {
   var ss = getSs_();
   var sh = ss.getSheetByName(name);
-  if (!sh) {
-    sh = ss.insertSheet(name);
-  }
+  if (!sh) sh = ss.insertSheet(name);
   if (sh.getLastRow() === 0) {
     sh.appendRow(headers);
     sh.getRange(1, 1, 1, headers.length).setFontWeight('bold');
     sh.getRange(1, 1, sh.getMaxRows(), headers.length).setNumberFormat('@');
   }
-  return sh;
+  return ensureHeaders_(sh, headers);
 }
 
 function getRecordSheet_() {
   var ss = getSs_();
   var sh = ss.getSheetByName('記録');
   if (!sh) {
-    // 未命名の1枚目を「記録」として使う（新規スプレッドシート向け）
     sh = ss.getSheets()[0];
     if (sh.getLastRow() === 0 && (sh.getName() === 'シート1' || sh.getName() === 'Sheet1')) {
       sh.setName('記録');
@@ -69,34 +87,19 @@ function getRecordSheet_() {
 }
 
 function getVehicleSheet_() { return getOrCreateSheet_('車両', VEHICLE_HEADERS); }
-function ensureHeaders_(sh, headers) {
-  var lastCol = Math.max(sh.getLastColumn(), 1);
-  var cur = sh.getRange(1, 1, 1, Math.max(lastCol, headers.length)).getDisplayValues()[0];
-  var need = false;
-  for (var i = 0; i < headers.length; i++) {
-    if (String(cur[i] || '').trim() !== headers[i]) { need = true; break; }
-  }
-  if (need) {
-    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
-    sh.getRange(1, 1, sh.getMaxRows(), headers.length).setNumberFormat('@');
-  }
-  return sh;
-}
-function getIntervalSheet_() {
-  return ensureHeaders_(getOrCreateSheet_('点検間隔', INTERVAL_HEADERS), INTERVAL_HEADERS);
-}
-function getCategorySheet_() { return ensureHeaders_(getOrCreateSheet_('費目', CATEGORY_HEADERS), CATEGORY_HEADERS); }
+function getIntervalSheet_() { return getOrCreateSheet_('点検間隔', INTERVAL_HEADERS); }
+function getCategorySheet_() { return getOrCreateSheet_('費目', CATEGORY_HEADERS); }
 
 function getTrashSheet_() {
   var ss = getSs_();
+  var headers = RECORD_HEADERS.concat(['削除日時']);
   var trash = ss.getSheetByName('ゴミ箱');
   if (!trash) {
     trash = ss.insertSheet('ゴミ箱');
-    var headers = RECORD_HEADERS.concat(['削除日時']);
     trash.appendRow(headers);
     trash.getRange(1, 1, trash.getMaxRows(), headers.length).setNumberFormat('@');
   }
-  return ensureHeaders_(trash, RECORD_HEADERS.concat(['削除日時']));
+  return ensureHeaders_(trash, headers);
 }
 
 function txt_(v) {
@@ -109,7 +112,17 @@ function txt_(v) {
 }
 
 function clean_(v) {
-  return String(v || '').trim().replace(/^'/, '');
+  return String(v === null || v === undefined ? '' : v).trim().replace(/^'/, '');
+}
+
+function flag_(v) {
+  var s = clean_(v);
+  return s === '1' || s === 'true' || s === 'TRUE';
+}
+
+function numOrNull_(v) {
+  var x = parseFloat(clean_(v));
+  return isNaN(x) ? null : x;
 }
 
 function parseTime_(v, fallback) {
@@ -124,13 +137,25 @@ function rowKey_(row) {
   return 'manual_' + clean_(row[2]) + '_' + clean_(row[1]) + '_' + clean_(row[3]) + '_' + clean_(row[5]) + '_' + clean_(row[6]);
 }
 
+function intervalRowKey_(row) {
+  var id = clean_(row[0]);
+  if (!id) return '';
+  return clean_(row[1]) + '::' + id;
+}
+
+function intervalObjKey_(it) {
+  var id = clean_(it && it.id);
+  if (!id) return '';
+  return clean_(it && it.vehicleId) + '::' + id;
+}
+
 function buildRecordRow_(entry) {
   var safeUpdated = entry.updatedAt;
   if (!safeUpdated || isNaN(new Date(safeUpdated).getTime())) {
     safeUpdated = new Date().toISOString();
   }
   return [
-    String(entry.id || ''),
+    String(clean_(entry.id)),
     txt_(entry.vehicle || entry.vehicleName || ''),
     txt_(entry.date || ''),
     txt_(entry.category || ''),
@@ -148,43 +173,45 @@ function buildRecordRow_(entry) {
     String(entry.deviceId || ''),
     String(safeUpdated),
     txt_(entry.categoryId || ''),
-    txt_(entry.fuelGrade || '')
+    txt_(entry.fuelGrade || ''),
+    txt_(entry.vehicleId || ''),
+    txt_(entry.maintenanceItemId || '')
   ];
 }
 
 function rowToEntry_(row) {
-  var amount = parseFloat(clean_(row[5]));
-  var odo = parseFloat(clean_(row[6]));
-  var liters = parseFloat(clean_(row[8]));
-  var unit = parseFloat(clean_(row[9]));
-  function n(v) { var x = parseFloat(clean_(v)); return isNaN(x) ? null : x; }
-  var full = clean_(row[10]);
-  return {
+  var out = {
     id: rowKey_(row),
     vehicle: clean_(row[1]),
     date: clean_(row[2]),
     category: clean_(row[3]),
     subcategory: clean_(row[4]),
-    amount: isNaN(amount) ? null : amount,
-    odometer: isNaN(odo) ? null : odo,
+    amount: numOrNull_(row[5]),
+    odometer: numOrNull_(row[6]),
     memo: clean_(row[7]) || '',
-    liters: isNaN(liters) ? null : liters,
-    unitPrice: isNaN(unit) ? null : unit,
-    isFullTank: full === '1' || full === 'true' || full === 'TRUE',
-    weightTax: n(row[11]),
-    liability: n(row[12]),
-    stampFee: n(row[13]),
-    serviceFee: n(row[14]),
+    liters: numOrNull_(row[8]),
+    unitPrice: numOrNull_(row[9]),
+    isFullTank: flag_(row[10]),
+    weightTax: numOrNull_(row[11]),
+    liability: numOrNull_(row[12]),
+    stampFee: numOrNull_(row[13]),
+    serviceFee: numOrNull_(row[14]),
     deviceId: clean_(row[15]) || null,
     updatedAt: clean_(row[16]) || '',
     categoryId: clean_(row[17]) || '',
     fuelGrade: clean_(row[18]) || ''
   };
+  var vid = clean_(row[19]);
+  var mid = clean_(row[20]);
+  if (vid) out.vehicleId = vid;
+  if (mid) out.maintenanceItemId = mid;
+  return out;
 }
 
 function buildVehicleRow_(v) {
+  var due = v.shakenDueDate || v.nextShakenDate || '';
   return [
-    String(v.id || ''),
+    String(clean_(v.id)),
     txt_(v.name || ''),
     txt_(v.displacementCc),
     txt_(v.fuelType || 'gasoline'),
@@ -193,35 +220,53 @@ function buildVehicleRow_(v) {
     txt_(v.isKei ? '1' : ''),
     txt_(v.isEco ? '1' : ''),
     txt_(v.currentOdometer),
-    txt_(v.nextShakenDate || ''),
+    txt_(v.nextShakenDate || due),
     txt_(v.jibaisekiMonths || 24),
-    String(v.updatedAt || new Date().toISOString())
+    String(v.updatedAt || new Date().toISOString()),
+    txt_(v.isNewCar ? '1' : '0'),
+    txt_(v.firstShakenDate || ''),
+    txt_(due),
+    txt_(v.shakenReserved ? '1' : '0'),
+    txt_(v.shakenReservedDate || ''),
+    txt_(v.lastFuelGrade || '')
   ];
 }
 
 function rowToVehicle_(row) {
-  function n(v) { var x = parseFloat(clean_(v)); return isNaN(x) ? null : x; }
-  function flag(v) { var s = clean_(v); return s === '1' || s === 'true' || s === 'TRUE'; }
-  return {
+  var nextShaken = clean_(row[9]) || '';
+  var hasExt = clean_(row[12]) !== '' || clean_(row[13]) !== '' || clean_(row[14]) !== '' ||
+               clean_(row[15]) !== '' || clean_(row[16]) !== '' || clean_(row[17]) !== '';
+  var due = clean_(row[14]) || nextShaken;
+  var out = {
     id: clean_(row[0]),
     name: clean_(row[1]),
-    displacementCc: n(row[2]),
+    displacementCc: numOrNull_(row[2]),
     fuelType: clean_(row[3]) || 'gasoline',
     registeredYm: clean_(row[4]),
-    weightKg: n(row[5]),
-    isKei: flag(row[6]),
-    isEco: flag(row[7]),
-    currentOdometer: n(row[8]),
-    nextShakenDate: clean_(row[9]) || '',
-    jibaisekiMonths: n(row[10]) || 24,
+    weightKg: numOrNull_(row[5]),
+    isKei: flag_(row[6]),
+    isEco: flag_(row[7]),
+    currentOdometer: numOrNull_(row[8]),
+    nextShakenDate: nextShaken || due,
+    jibaisekiMonths: numOrNull_(row[10]) || 24,
     updatedAt: clean_(row[11]) || ''
   };
+  if (hasExt) {
+    var resDate = clean_(row[16]) || '';
+    out.isNewCar = flag_(row[12]);
+    out.firstShakenDate = clean_(row[13]) || '';
+    out.shakenDueDate = due;
+    out.shakenReserved = flag_(row[15]) || !!resDate;
+    out.shakenReservedDate = resDate;
+    out.lastFuelGrade = clean_(row[17]) || '';
+  }
+  return out;
 }
 
 function buildIntervalRow_(it) {
   return [
-    String(it.id || ''),
-    txt_(it.vehicleId || ''),
+    String(clean_(it.id)),
+    txt_(clean_(it.vehicleId)),
     txt_(it.label || ''),
     txt_(it.category || ''),
     txt_(it.subcategory || ''),
@@ -235,23 +280,22 @@ function buildIntervalRow_(it) {
 }
 
 function rowToInterval_(row) {
-  function n(v) { var x = parseFloat(clean_(v)); return isNaN(x) ? null : x; }
+  var id = clean_(row[0]);
   return {
-    id: clean_(row[0]),
+    id: id,
     vehicleId: clean_(row[1]) || '',
     label: clean_(row[2]),
     category: clean_(row[3]),
     subcategory: clean_(row[4]),
-    km: n(row[5]),
-    months: n(row[6]),
+    km: numOrNull_(row[5]),
+    months: numOrNull_(row[6]),
     updatedAt: clean_(row[7]) || '',
-    deleted: (function (v) { var s = clean_(v); return s === '1' || s === 'true' || s === 'TRUE'; })(row[8]),
+    deleted: flag_(row[8]),
     lastReplacedDate: clean_(row[9]) || '',
-    lastReplacedOdo: n(row[10])
+    lastReplacedOdo: numOrNull_(row[10]),
+    custom: !!(id && !BUILTIN_INTERVAL_IDS[id])
   };
 }
-
-
 
 function splitStyle_(s) {
   s = String(s == null ? '' : s).trim();
@@ -264,10 +308,10 @@ function splitStyle_(s) {
   else if (base === 'line' || base === '線') style = 'line';
   return { style: style, opacity: op };
 }
+
 function styleText_(s, opacity) {
   var st = splitStyle_(s);
-  var style = st.style;
-  var label = style === 'fill' ? '塗り' : (style === 'line' ? '線' : '');
+  var label = st.style === 'fill' ? '塗り' : (st.style === 'line' ? '線' : '');
   var op = opacity != null && opacity !== '' ? parseInt(opacity, 10) : st.opacity;
   if (label && op != null && !isNaN(op)) {
     if (op < 10) op = 10;
@@ -276,22 +320,15 @@ function styleText_(s, opacity) {
   }
   return label;
 }
-function styleFrom_(s) {
-  return splitStyle_(s).style;
-}
-function opacityFrom_(s) {
-  return splitStyle_(s).opacity;
-}
 
 function buildCategoryRow_(c) {
-  var subs = c.subs;
-  if (Array.isArray(subs)) subs = subs.join('|');
+  var subs = Array.isArray(c.subs) ? c.subs.join('|') : (c.subs || '');
   return [
-    String(c.id || ''),
+    String(clean_(c.id)),
     txt_(c.name || ''),
     txt_(c.icon || 'star'),
     txt_(c.color || ''),
-    txt_(subs || ''),
+    txt_(subs),
     txt_(c.alertKm),
     txt_(c.alertMonths),
     txt_(c.deleted ? '1' : ''),
@@ -300,42 +337,73 @@ function buildCategoryRow_(c) {
     txt_(c.size || '')
   ];
 }
+
 function rowToCategory_(row) {
-  function n(v) { var x = parseFloat(clean_(v)); return isNaN(x) ? null : x; }
-  function flag(v) { var s = clean_(v); return s === '1' || s === 'true' || s === 'TRUE'; }
   var subs = clean_(row[4]);
+  var st = splitStyle_(row[9]);
   return {
     id: clean_(row[0]),
     name: clean_(row[1]),
     icon: clean_(row[2]) || 'star',
     color: clean_(row[3]) || '',
-    subs: subs ? subs.split('|').filter(function(x){ return x; }) : [],
-    alertKm: n(row[5]),
-    alertMonths: n(row[6]),
-    deleted: flag(row[7]),
+    subs: subs ? subs.split('|').filter(function (x) { return x; }) : [],
+    alertKm: numOrNull_(row[5]),
+    alertMonths: numOrNull_(row[6]),
+    deleted: flag_(row[7]),
     updatedAt: clean_(row[8]) || '',
-    style: styleFrom_(row[9]),
-    opacity: opacityFrom_(row[9]),
+    style: st.style,
+    opacity: st.opacity,
     size: clean_(row[10]) || ''
   };
 }
 
+function dedupeIncoming_(incoming, idOf) {
+  var byKey = {}, order = [], noKey = [];
+  (incoming || []).forEach(function (en) {
+    if (!en) return;
+    var k = idOf(en);
+    if (!k) { noKey.push(en); return; }
+    if (byKey[k] === undefined) {
+      byKey[k] = en;
+      order.push(k);
+    } else if (parseTime_(en.updatedAt, 0) >= parseTime_(byKey[k].updatedAt, 0)) {
+      byKey[k] = en;
+    }
+  });
+  return order.map(function (k) { return byKey[k]; }).concat(noKey);
+}
+
 function upsertById_(sheet, colCount, incoming, buildRow, getIdFromDisplayRow, idOf, updatedIdx) {
+  var list = dedupeIncoming_(incoming, idOf);
   var lastRow = sheet.getLastRow();
   var toAppend = [];
   var updated = 0, skipped = 0;
   var uidx = (updatedIdx == null) ? (colCount - 1) : updatedIdx;
+  var dupRowsToDelete = [];
+
   if (lastRow > 1) {
     var allValues = sheet.getRange(2, 1, lastRow - 1, colCount).getValues();
     var allDisplay = sheet.getRange(2, 1, lastRow - 1, colCount).getDisplayValues();
     var idMap = {};
     for (var i = 0; i < allDisplay.length; i++) {
       var idStr = getIdFromDisplayRow(allDisplay[i]);
-      if (idStr) idMap[idStr] = i;
+      if (!idStr) continue;
+      if (idMap[idStr] === undefined) {
+        idMap[idStr] = i;
+      } else {
+        var prevIdx = idMap[idStr];
+        var prevT = parseTime_(clean_(allDisplay[prevIdx][uidx]), 0);
+        var curT = parseTime_(clean_(allDisplay[i][uidx]), 0);
+        if (curT >= prevT) {
+          dupRowsToDelete.push(prevIdx + 2);
+          idMap[idStr] = i;
+        } else {
+          dupRowsToDelete.push(i + 2);
+        }
+      }
     }
     var changed = {};
-    incoming.forEach(function (en) {
-      if (!en) return;
+    list.forEach(function (en) {
       var row = buildRow(en);
       var entryId = idOf(en);
       if (entryId && idMap[entryId] !== undefined) {
@@ -344,6 +412,7 @@ function upsertById_(sheet, colCount, incoming, buildRow, getIdFromDisplayRow, i
         var incomingUpdate = parseTime_(en.updatedAt, 0);
         if (incomingUpdate >= existingUpdate || existingUpdate === 0) {
           allValues[rowIdx] = row;
+          allDisplay[rowIdx] = row.map(clean_);
           changed[rowIdx] = true;
           updated++;
         } else {
@@ -362,8 +431,14 @@ function upsertById_(sheet, colCount, incoming, buildRow, getIdFromDisplayRow, i
     } else if (keys.length > 0) {
       sheet.getRange(2, 1, allValues.length, colCount).setValues(allValues);
     }
+    if (dupRowsToDelete.length > 0) {
+      dupRowsToDelete.sort(function (a, b) { return b - a; });
+      for (var d = 0; d < dupRowsToDelete.length; d++) {
+        sheet.deleteRow(dupRowsToDelete[d]);
+      }
+    }
   } else {
-    incoming.forEach(function (en) { if (en) toAppend.push(buildRow(en)); });
+    list.forEach(function (en) { toAppend.push(buildRow(en)); });
   }
   if (toAppend.length > 0) {
     var start = sheet.getLastRow() + 1;
@@ -391,10 +466,8 @@ function purgeOldTrash_(days) {
 
 // ---------- カレンダー通知 ----------
 var CAL_NAME = 'CarLog';
-// 終日予定は 0:00 起点。朝9時に鳴らすため 9時間ぶん短くする（Google の上限は 4 週間 = 40320 分）。
 var CAL_REMINDERS = [28 * 1440 - 540, 7 * 1440 - 540, 1 * 1440 - 540];
 
-// エディタでこの関数を1回だけ実行し、カレンダーの承認をする（デプロイとは別）
 function authorizeCalendar() {
   var cal = getCarlogCalendar_();
   Logger.log('OK: ' + cal.getName());
@@ -413,8 +486,6 @@ function getCalEvent_(cal, id) {
   try { return cal.getEventById(id) || null; } catch (err) { return null; }
 }
 
-// events: [{key, title, date:'YYYY-MM-DD'|'' , description, skipIfNew}]  date が空なら、その key の予定を消す
-// key は 'shaken:<車両ID>' / 'maint:<車両ID>:<点検項目ID>'。同じ key で日付が変わったら、古い予定を消して新しい日に作り直す。
 function syncCalendar_(events, force) {
   var cal = getCarlogCalendar_();
   var props = PropertiesService.getScriptProperties();
@@ -433,7 +504,7 @@ function syncCalendar_(events, force) {
       if (raw) props.deleteProperty(pkey);
       return;
     }
-    if (!existing && ev.skipIfNew === true) return;  // すぎた期限は、新しく予定を作らない
+    if (!existing && ev.skipIfNew === true) return;
     var title = String(ev.title || '車検期限').slice(0, 120);
     var desc = String(ev.description || '').slice(0, 1000);
     if (!force && existing && rec.date === date && rec.title === title && rec.desc === desc) {
@@ -454,35 +525,74 @@ function jsonOut_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
+function saveEntries_(sheet, list) {
+  return upsertById_(sheet, RECORD_HEADERS.length, list, buildRecordRow_, rowKey_, function (en) {
+    return clean_(en.id);
+  }, 16);
+}
+
+function saveVehicles_(vehicles) {
+  return upsertById_(getVehicleSheet_(), VEHICLE_HEADERS.length, vehicles, buildVehicleRow_, function (row) {
+    return clean_(row[0]);
+  }, function (v) { return clean_(v.id); }, 11);
+}
+
+function saveIntervals_(intervals) {
+  return upsertById_(getIntervalSheet_(), INTERVAL_HEADERS.length, intervals, buildIntervalRow_, intervalRowKey_, intervalObjKey_, 7);
+}
+
+function saveCategories_(categories) {
+  return upsertById_(getCategorySheet_(), CATEGORY_HEADERS.length, categories, buildCategoryRow_, function (row) {
+    return clean_(row[0]);
+  }, function (v) { return clean_(v.id); }, 8);
+}
+
+function readAllPayload_() {
+  var recSheet = getRecordSheet_();
+  var recCols = Math.max(17, Math.min(RECORD_HEADERS.length, recSheet.getLastColumn() || 17));
+  var entries = readSheet_(recSheet, recCols, rowToEntry_);
+  var vehicles = [], intervals = [], categories = [];
+  try {
+    var vsh = getVehicleSheet_();
+    var vcols = Math.max(12, Math.min(VEHICLE_HEADERS.length, vsh.getLastColumn() || 12));
+    vehicles = readSheet_(vsh, vcols, rowToVehicle_);
+  } catch (err) {}
+  try {
+    var ish = getIntervalSheet_();
+    var icols = Math.max(8, Math.min(INTERVAL_HEADERS.length, ish.getLastColumn() || 8));
+    intervals = readSheet_(ish, icols, rowToInterval_);
+  } catch (err2) {}
+  try {
+    var csh = getCategorySheet_();
+    var ccols = Math.max(9, Math.min(CATEGORY_HEADERS.length, csh.getLastColumn() || 9));
+    categories = readSheet_(csh, ccols, rowToCategory_);
+  } catch (err3) {}
+  return { status: 'ok', entries: entries, vehicles: vehicles, intervals: intervals, categories: categories };
+}
+
 function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
-    lock.waitLock(15000);
+    lock.waitLock(20000);
     var data = JSON.parse(e.postData.contents);
     var sheet = getRecordSheet_();
 
+    if (data.action === 'sync_all') {
+      if (Array.isArray(data.deleteIds) && data.deleteIds.length > 0) deleteRecords_(data.deleteIds);
+      if (Array.isArray(data.entries) && data.entries.length > 0) saveEntries_(sheet, data.entries);
+      if (Array.isArray(data.vehicles) && data.vehicles.length > 0) saveVehicles_(data.vehicles);
+      if (Array.isArray(data.intervals) && data.intervals.length > 0) saveIntervals_(data.intervals);
+      if (Array.isArray(data.categories) && data.categories.length > 0) saveCategories_(data.categories);
+      return jsonOut_(readAllPayload_());
+    }
+
     if (data.action === 'save' && data.entry) {
-      var r = upsertById_(sheet, RECORD_HEADERS.length, [data.entry], buildRecordRow_, rowKey_, function (en) {
-        return String(en.id || '').trim().replace(/^'/, '');
-      }, 16);
+      var r = saveEntries_(sheet, [data.entry]);
       return jsonOut_({ status: 'ok', updated: r.updated > 0, skipped: r.skipped > 0 });
     }
 
     if (data.action === 'bulk_upload' && Array.isArray(data.entries)) {
-      var byId = {}, noId = [];
-      data.entries.forEach(function (en) {
-        if (!en) return;
-        var k = String(en.id || '').trim().replace(/^'/, '');
-        if (!k) { noId.push(en); return; }
-        var cur = byId[k];
-        var enTime = parseTime_(en.updatedAt, 0);
-        var curTime = cur ? parseTime_(cur.updatedAt, 0) : -1;
-        if (!cur || enTime >= curTime) byId[k] = en;
-      });
-      var list = Object.keys(byId).map(function (k) { return byId[k]; }).concat(noId);
-      var r2 = upsertById_(sheet, RECORD_HEADERS.length, list, buildRecordRow_, rowKey_, function (en) {
-        return String(en.id || '').trim().replace(/^'/, '');
-      }, 16);
+      var r2 = saveEntries_(sheet, data.entries);
       return jsonOut_({ status: 'ok', updated: r2.updated, appended: r2.appended, skipped: r2.skipped });
     }
 
@@ -497,26 +607,17 @@ function doPost(e) {
     }
 
     if (data.action === 'save_vehicles' && Array.isArray(data.vehicles)) {
-      var vs = getVehicleSheet_();
-      var r3 = upsertById_(vs, VEHICLE_HEADERS.length, data.vehicles, buildVehicleRow_, function (row) {
-        return clean_(row[0]);
-      }, function (v) { return String(v.id || '').trim().replace(/^'/, ''); });
+      var r3 = saveVehicles_(data.vehicles);
       return jsonOut_({ status: 'ok', updated: r3.updated, appended: r3.appended, skipped: r3.skipped });
     }
 
     if (data.action === 'save_intervals' && Array.isArray(data.intervals)) {
-      var ish = getIntervalSheet_();
-      var r4 = upsertById_(ish, INTERVAL_HEADERS.length, data.intervals, buildIntervalRow_, function (row) {
-        return clean_(row[0]);
-      }, function (v) { return String(v.id || '').trim().replace(/^'/, ''); }, 7);
+      var r4 = saveIntervals_(data.intervals);
       return jsonOut_({ status: 'ok', updated: r4.updated, appended: r4.appended, skipped: r4.skipped });
     }
 
     if (data.action === 'save_categories' && Array.isArray(data.categories)) {
-      var csh = getCategorySheet_();
-      var r5 = upsertById_(csh, CATEGORY_HEADERS.length, data.categories, buildCategoryRow_, function (row) {
-        return clean_(row[0]);
-      }, function (v) { return String(v.id || '').trim().replace(/^'/, ''); }, 8);
+      var r5 = saveCategories_(data.categories);
       return jsonOut_({ status: 'ok', updated: r5.updated, appended: r5.appended, skipped: r5.skipped });
     }
 
@@ -529,7 +630,7 @@ function doPost(e) {
   } catch (err) {
     return jsonOut_({ status: 'error', message: err.toString() });
   } finally {
-    try { lock.releaseLock(); } catch (e) {}
+    try { lock.releaseLock(); } catch (e2) {}
   }
 }
 
@@ -538,7 +639,10 @@ function deleteRecords_(ids) {
   var lastRow = sheet.getLastRow();
   if (lastRow <= 1) return;
   var idSet = {};
-  ids.forEach(function (id) { idSet[String(id).trim().replace(/^'/, '')] = true; });
+  ids.forEach(function (id) {
+    var k = clean_(id);
+    if (k) idSet[k] = true;
+  });
   var colN = Math.max(17, Math.min(RECORD_HEADERS.length, sheet.getLastColumn() || 17));
   var display = sheet.getRange(2, 1, lastRow - 1, colN).getDisplayValues();
   var values = sheet.getRange(2, 1, lastRow - 1, colN).getValues();
@@ -546,11 +650,9 @@ function deleteRecords_(ids) {
   var rowsToDelete = [];
   var nowIso = new Date().toISOString();
   for (var i = 0; i < display.length; i++) {
-    var rowId = rowKey_(display[i]);
-    if (idSet[rowId]) {
-      var r = values[i].map(function (v, c) {
-        return typeof v === 'string' ? txt_(v) : v;
-      });
+    if (idSet[rowKey_(display[i])]) {
+      var r = values[i].map(function (v) { return typeof v === 'string' ? txt_(v) : v; });
+      while (r.length < RECORD_HEADERS.length) r.push('');
       r.push(nowIso);
       rowsToTrash.push(r);
       rowsToDelete.push(i + 2);
@@ -568,36 +670,18 @@ function deleteRecords_(ids) {
 function readSheet_(sheet, colCount, mapper) {
   var lastRow = sheet.getLastRow();
   if (lastRow <= 1) return [];
-  var values = sheet.getRange(2, 1, lastRow - 1, colCount).getDisplayValues();
-  return values.map(mapper);
+  return sheet.getRange(2, 1, lastRow - 1, colCount).getDisplayValues().map(mapper);
 }
 
 function doGet(e) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(10000);
-    var recSheet = getRecordSheet_();
-    var recCols = Math.max(17, Math.min(RECORD_HEADERS.length, recSheet.getLastColumn() || 17));
-    var entries = readSheet_(recSheet, recCols, rowToEntry_);
-    var vehicles = [];
-    var intervals = [];
-    var categories = [];
-    try { vehicles = readSheet_(getVehicleSheet_(), VEHICLE_HEADERS.length, rowToVehicle_); } catch (err) {}
-    try {
-      var ishGet = getIntervalSheet_();
-      var icols = Math.max(8, Math.min(INTERVAL_HEADERS.length, ishGet.getLastColumn() || 8));
-      intervals = readSheet_(ishGet, icols, rowToInterval_);
-    } catch (err2) {}
-    try {
-      var csh = getCategorySheet_();
-      var ccols = Math.max(9, Math.min(CATEGORY_HEADERS.length, csh.getLastColumn() || 9));
-      categories = readSheet_(csh, ccols, rowToCategory_);
-    } catch (err3) {}
-    return jsonOut_({ status: 'ok', entries: entries, vehicles: vehicles, intervals: intervals, categories: categories });
+    return jsonOut_(readAllPayload_());
   } catch (err) {
     return jsonOut_({ status: 'error', message: err.toString() });
   } finally {
-    try { lock.releaseLock(); } catch (e) {}
+    try { lock.releaseLock(); } catch (e2) {}
   }
 }
 
