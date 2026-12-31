@@ -1,5 +1,5 @@
 /**
- * CarLog beta 0.9.83 — Google Apps Script バックエンド
+ * CarLog beta 0.9.84 — Google Apps Script バックエンド
  *
  * スプレッドシート構成:
  *   1枚目「記録」…経費レコード
