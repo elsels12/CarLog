@@ -1,5 +1,5 @@
 /**
- * CarLog beta 0.9.84 — Google Apps Script バックエンド
+ * CarLog beta 0.9.85 — Google Apps Script バックエンド
  *
  * スプレッドシート構成:
  *   1枚目「記録」…経費レコード
@@ -486,10 +486,23 @@ function getCalEvent_(cal, id) {
   try { return cal.getEventById(id) || null; } catch (err) { return null; }
 }
 
+function callCalRetry_(fn) {
+  for (var a = 0; a < 2; a++) {
+    try { return fn(); } catch (err) {
+      if (a === 0 && /too many times|rate|limit/i.test(String(err))) {
+        if (typeof Utilities !== 'undefined' && Utilities.sleep) Utilities.sleep(1500);
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
 function syncCalendar_(events, force) {
   var cal = getCarlogCalendar_();
   var props = PropertiesService.getScriptProperties();
   var res = { created: 0, updated: 0, removed: 0, unchanged: 0 };
+  var mutated = 0;
   events.forEach(function (ev) {
     if (!ev || !ev.key) return;
     var pkey = 'cal:' + String(ev.key).slice(0, 80);
@@ -500,23 +513,39 @@ function syncCalendar_(events, force) {
     var date = String(ev.date || '').trim();
     var m = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (!m) {
-      if (existing) { existing.deleteEvent(); res.removed++; }
+      if (existing) {
+        callCalRetry_(function () { existing.deleteEvent(); });
+        res.removed++;
+        mutated++;
+      }
       if (raw) props.deleteProperty(pkey);
       return;
     }
     if (!existing && ev.skipIfNew === true) return;
     var title = String(ev.title || '車検期限').slice(0, 120);
     var desc = String(ev.description || '').slice(0, 1000);
-    if (!force && existing && rec.date === date && rec.title === title && rec.desc === desc) {
+    if (existing && rec.date === date && rec.title === title && rec.desc === desc) {
       res.unchanged++;
       return;
     }
-    if (existing) { existing.deleteEvent(); res.updated++; } else { res.created++; }
+    if (mutated > 0 && typeof Utilities !== 'undefined' && Utilities.sleep) Utilities.sleep(250);
+    if (existing) {
+      callCalRetry_(function () { existing.deleteEvent(); });
+      res.updated++;
+    } else {
+      res.created++;
+    }
     var day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-    var created = cal.createAllDayEvent(title, day, { description: desc });
-    created.removeAllReminders();
-    CAL_REMINDERS.forEach(function (min) { created.addPopupReminder(min); });
+    var created = callCalRetry_(function () {
+      return cal.createAllDayEvent(title, day, { description: desc });
+    });
+    props.setProperty(pkey, JSON.stringify({ id: created.getId(), date: '', title: '', desc: '' }));
+    callCalRetry_(function () {
+      created.removeAllReminders();
+      CAL_REMINDERS.forEach(function (min) { created.addPopupReminder(min); });
+    });
     props.setProperty(pkey, JSON.stringify({ id: created.getId(), date: date, title: title, desc: desc }));
+    mutated++;
   });
   return res;
 }
