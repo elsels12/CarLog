@@ -1,5 +1,5 @@
 /**
- * CarLog beta 0.9.85 — Google Apps Script バックエンド
+ * CarLog beta 0.9.86 — Google Apps Script バックエンド
  *
  * スプレッドシート構成:
  *   1枚目「記録」…経費レコード
@@ -498,43 +498,93 @@ function callCalRetry_(fn) {
   }
 }
 
+function isCalNotFoundErr_(err) {
+  return /exist|deleted|not found|存在しない|削除されて/i.test(String(err));
+}
+
+function deleteCalEvent_(ev) {
+  if (!ev) return false;
+  try {
+    callCalRetry_(function () { ev.deleteEvent(); });
+    return true;
+  } catch (err) {
+    if (isCalNotFoundErr_(err)) return false;
+    throw err;
+  }
+}
+
+function findActiveCalEvent_(cal, rec, dayCache) {
+  if (!rec || !rec.id) return null;
+  var dm = String(rec.date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dm && typeof cal.getEvents === 'function') {
+    var cacheKey = rec.date;
+    var list = dayCache[cacheKey];
+    if (!list) {
+      var y = Number(dm[1]), mo = Number(dm[2]) - 1, d = Number(dm[3]);
+      try {
+        list = callCalRetry_(function () {
+          return cal.getEvents(new Date(y, mo, d - 1), new Date(y, mo, d + 2));
+        }) || [];
+      } catch (err) {
+        list = [];
+      }
+      dayCache[cacheKey] = list;
+    }
+    for (var i = 0; i < list.length; i++) {
+      try {
+        if (list[i] && list[i].getId() === rec.id) return list[i];
+      } catch (err2) {}
+    }
+    return null;
+  }
+  return null;
+}
+
 function syncCalendar_(events, force) {
   var cal = getCarlogCalendar_();
   var props = PropertiesService.getScriptProperties();
   var res = { created: 0, updated: 0, removed: 0, unchanged: 0 };
   var mutated = 0;
+  var dayCache = {};
   events.forEach(function (ev) {
     if (!ev || !ev.key) return;
     var pkey = 'cal:' + String(ev.key).slice(0, 80);
     var raw = props.getProperty(pkey);
     var rec = null;
     try { rec = raw ? JSON.parse(raw) : null; } catch (err) { rec = null; }
-    var existing = rec ? getCalEvent_(cal, rec.id) : null;
+    var active = rec ? findActiveCalEvent_(cal, rec, dayCache) : null;
     var date = String(ev.date || '').trim();
     var m = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (!m) {
-      if (existing) {
-        callCalRetry_(function () { existing.deleteEvent(); });
+      var rmTarget = active || (rec ? getCalEvent_(cal, rec.id) : null);
+      if (rmTarget && deleteCalEvent_(rmTarget)) {
         res.removed++;
         mutated++;
+        if (rec && rec.date) delete dayCache[rec.date];
       }
       if (raw) props.deleteProperty(pkey);
       return;
     }
-    if (!existing && ev.skipIfNew === true) return;
+    if (!active && ev.skipIfNew === true) {
+      if (raw) {
+        if (rec && rec.id) deleteCalEvent_(getCalEvent_(cal, rec.id));
+        props.deleteProperty(pkey);
+      }
+      return;
+    }
     var title = String(ev.title || '車検期限').slice(0, 120);
     var desc = String(ev.description || '').slice(0, 1000);
-    if (existing && rec.date === date && rec.title === title && rec.desc === desc) {
+    if (active && rec.date === date && rec.title === title && rec.desc === desc) {
       res.unchanged++;
       return;
     }
     if (mutated > 0 && typeof Utilities !== 'undefined' && Utilities.sleep) Utilities.sleep(250);
-    if (existing) {
-      callCalRetry_(function () { existing.deleteEvent(); });
-      res.updated++;
-    } else {
-      res.created++;
-    }
+    var oldTarget = active || (rec ? getCalEvent_(cal, rec.id) : null);
+    var deletedOld = oldTarget ? deleteCalEvent_(oldTarget) : false;
+    if (rec && rec.date) delete dayCache[rec.date];
+    if (raw) props.deleteProperty(pkey);
+    if (deletedOld) res.updated++;
+    else res.created++;
     var day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
     var created = callCalRetry_(function () {
       return cal.createAllDayEvent(title, day, { description: desc });
@@ -545,6 +595,7 @@ function syncCalendar_(events, force) {
       CAL_REMINDERS.forEach(function (min) { created.addPopupReminder(min); });
     });
     props.setProperty(pkey, JSON.stringify({ id: created.getId(), date: date, title: title, desc: desc }));
+    delete dayCache[date];
     mutated++;
   });
   return res;
